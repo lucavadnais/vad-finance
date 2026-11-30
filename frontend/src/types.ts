@@ -240,6 +240,9 @@ export interface TransferSide {
   date: string;
   description: string;
   amountCents: number;
+  // In a duplicate pair: a transfer's other account and linked side there
+  transferAccount?: Pick<Account, '_id' | 'name'> | null;
+  transferPeer?: string | null;
 }
 
 // A saved transaction a new one may duplicate (same account and amount, a few days apart)

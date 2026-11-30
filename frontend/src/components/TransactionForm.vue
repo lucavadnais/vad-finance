@@ -1,17 +1,8 @@
 <script setup lang="ts">
-import type { Account, Category, DuplicateMatch } from '@/types';
+import type { Account, Category } from '@/types';
 import { computed, ref } from 'vue';
 import { Plus } from '@lucide/vue';
-import { api, formatCents, formatDate, signedCents, toCents } from '@/api';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import { api, signedCents, toCents } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -47,16 +38,6 @@ const amountClass = computed(() => {
   return cents < 0 ? 'text-destructive' : cents > 0 ? 'text-emerald-600' : '';
 });
 
-// A similar transaction already saved: ask before adding (e.g. entered twice,
-// or already imported from the statement)
-interface Pending {
-  save: () => Promise<unknown>;
-  matches: { accountName: string; match: DuplicateMatch['match'] }[];
-}
-const pending = ref<Pending | null>(null);
-
-const accountName = (id: string) => props.accounts.find((a) => a._id === id)?.name ?? '';
-
 async function submit() {
   const amountCents = mode.value === 'transfer' ? toCents(amount.value) : signedCents(amount.value, categoryKind.value);
   if (Number.isNaN(amountCents)) {
@@ -69,39 +50,13 @@ async function submit() {
   }
 
   const base = { date: date.value, description: description.value };
-  // Each side of the entry, in its account
-  const sides =
-    mode.value === 'transfer'
-      ? [
-          { account: account.value, amountCents: -amountCents },
-          { account: toAccount.value, amountCents },
-        ]
-      : [{ account: account.value, amountCents }];
   const save = () =>
     mode.value === 'transfer'
       ? api.createTransfer({ ...base, from: account.value, to: toAccount.value, amountCents })
       : api.createTransaction({ ...base, account: account.value, category: category.value, amountCents });
 
-  try {
-    const found = await Promise.all(
-      sides.map(async (side) => {
-        const [m] = await api.checkDuplicates(side.account, [{ ...base, amountCents: side.amountCents }]);
-        return m && { accountName: accountName(side.account), match: m.match };
-      }),
-    );
-    const matches = found.filter((m) => !!m);
-    if (matches.length > 0) {
-      pending.value = { save, matches };
-      return;
-    }
-    await finish(save);
-  } catch (err) {
-    emit('error', (err as Error).message);
-  }
-}
-
-async function finish(save: () => Promise<unknown>) {
-  pending.value = null;
+  // A possible duplicate isn't asked about here: the page's duplicates dialog
+  // opens after the save, the same one as after an import
   try {
     await save();
     description.value = '';
@@ -193,34 +148,5 @@ async function finish(save: () => Promise<unknown>) {
       <Plus />
       {{ mode === 'transfer' ? 'Ajouter le transfert' : 'Ajouter la transaction' }}
     </Button>
-
-    <AlertDialog :open="!!pending" @update:open="(open) => !open && (pending = null)">
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Doublon possible</AlertDialogTitle>
-          <AlertDialogDescription>
-            Une transaction du même montant existe déjà à quelques jours près :
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <ul class="flex flex-col gap-2 text-sm">
-          <li
-            v-for="m in pending?.matches"
-            :key="m.match._id"
-            class="flex justify-between gap-4 rounded-md border px-3 py-2"
-          >
-            <span>
-              <span class="font-medium">{{ m.accountName }}</span>
-              <span class="text-muted-foreground"> · {{ formatDate(m.match.date) }} · {{ m.match.description }}</span>
-            </span>
-            <span class="tabular-nums">{{ formatCents(m.match.amountCents) }}</span>
-          </li>
-        </ul>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Annuler</AlertDialogCancel>
-          <!-- A plain button: AlertDialogAction closes (and clears pending) before its click runs -->
-          <Button @click="pending && finish(pending.save)">Ajouter quand même</Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   </form>
 </template>

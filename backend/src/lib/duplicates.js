@@ -51,8 +51,12 @@ export async function checkDuplicates(user, accountId, candidates) {
 // Pairs of the user's saved transactions that may be the same one. Pairs the
 // user marked as "not a duplicate" are skipped, and each transaction appears once.
 export async function findDuplicatePairs(user) {
-  const all = await Transaction.find({ user }, 'account date description amountCents duplicateIgnored')
+  const all = await Transaction.find(
+    { user },
+    'account date description amountCents transferAccount transferPeer duplicateIgnored',
+  )
     .populate({ path: 'account', select: 'name', match: { user } })
+    .populate({ path: 'transferAccount', select: 'name', match: { user } })
     .sort({ date: 1 })
     .lean();
 

@@ -1,4 +1,5 @@
 import express, { Router } from 'express';
+import mongoose from 'mongoose';
 import Account from '../models/Account.js';
 import Category from '../models/Category.js';
 import Transaction from '../models/Transaction.js';
@@ -189,6 +190,19 @@ router.get('/', async (req, res) => {
   res.json({ items, total, page, pageSize });
 });
 
+// One transaction (e.g. a transfer's other side, shown before deleting)
+router.get('/:id', async (req, res) => {
+  const notFound = () => res.status(404).json({ error: 'Transaction introuvable' });
+  if (!mongoose.isValidObjectId(req.params.id)) return notFound();
+  const transaction = await Transaction.findOne({ _id: req.params.id, user: req.userId }).populate({
+    path: 'account',
+    select: 'name logoUpdatedAt',
+    match: { user: req.userId },
+  });
+  if (!transaction) return notFound();
+  res.json(transaction);
+});
+
 // Links between the two sides of a transfer go through /api/transfers only,
 // value updates through /api/accounts/:id/valuation. A value update given a
 // category or made a transfer becomes an ordinary transaction.
@@ -218,10 +232,11 @@ router.put('/:id', async (req, res) => {
   res.json(transaction);
 });
 
+// ?withPeer=1: its linked other side too (a transfer's, in the other account)
 router.delete('/:id', async (req, res) => {
   const transaction = await Transaction.findOne({ _id: req.params.id, user: req.userId });
   if (!transaction) return res.status(404).json({ error: 'Transaction introuvable' });
-  await deleteTransaction(transaction);
+  await deleteTransaction(transaction, { withPeer: req.query.withPeer === '1' });
   res.status(204).end();
 });
 

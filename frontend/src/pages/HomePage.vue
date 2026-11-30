@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ChartLine, Eye, EyeOff, Landmark, Pencil, Plus, Table2, TrendingUp, X } from '@lucide/vue';
+import { Eye, EyeOff, Landmark, Pencil, Plus, TrendingUp, X } from '@lucide/vue';
 import { formatCents } from '@/api';
 import { useAmountsHidden } from '@/composables/useAmountsHidden';
 import { useFinanceData } from '@/composables/useFinanceData';
@@ -9,11 +9,10 @@ import { useSelectedAccount } from '@/composables/useSelectedAccount';
 import { useSelectedMonth, useSelectedPeriod } from '@/composables/useSelectedMonth';
 import { duplicateKey, useDuplicateReview } from '@/composables/useDuplicateReview';
 import { useTransferReview } from '@/composables/useTransferReview';
-import { TOTAL_SERIES, accountSeries, balanceOverTime, inTotal, periodStart } from '@/lib/chartData';
+import { accountSeries, balanceOverTime, inTotal, periodStart } from '@/lib/chartData';
 import { visibleTotal, withoutHidden } from '@/lib/savings';
 import { addMonths, currentMonth, sameMonth } from '@/lib/projections';
 import { useMediaQuery } from '@vueuse/core';
-import type { Row } from '@/lib/chartData';
 import { ACCOUNT_TYPES } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,9 +25,7 @@ import MobileTabBar, { type HomeTab } from '@/components/MobileTabBar.vue';
 import DuplicateDialog from '@/components/DuplicateDialog.vue';
 import MobileAddSheet from '@/components/MobileAddSheet.vue';
 import MobileHome from '@/components/MobileHome.vue';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import TrendChart from '@/components/TrendChart.vue';
-import SeriesTable from '@/components/charts/SeriesTable.vue';
 import ProjectionMonth from '@/components/ProjectionMonth.vue';
 import SavingsCard from '@/components/SavingsCard.vue';
 import SpendInsights from '@/components/SpendInsights.vue';
@@ -55,7 +52,9 @@ const {
 
 // After an import or a new transaction, the pairs it brought open their dialog
 // (the ones already found before stay behind their icon). Duplicates first,
-// the transfers once that dialog is closed, never both at once.
+// the transfers once that dialog is closed, never both at once. It is the one
+// place a possible duplicate is asked about: the form doesn't warn before
+// saving, the import only leaves out the rows already there.
 const transferReview = useTransferReview();
 const duplicateReview = useDuplicateReview();
 let pendingTransfers: string[] = [];
@@ -97,8 +96,8 @@ watch(selected, (a) => {
 const totalCents = computed(() =>
   selected.value ? selected.value.balanceCents : visibleTotal(accounts.value, savingsGoals.value),
 );
-// Under it, how it moved over the period of the page's header, as a curve or
-// a table. "Mois par mois": over the month picked beside it (a past one up to
+// Under it, how it moved over the period of the page's header, as a curve.
+// "Mois par mois": over the month picked beside it (a past one up to
 // its last day, nothing for one to come)
 const period = useSelectedPeriod();
 const projectionMonth = useSelectedMonth();
@@ -123,7 +122,6 @@ const balanceRows = computed(() => {
 const balanceTimes = computed(() => balanceRows.value.map((r) => r.t));
 const balanceTotals = computed(() => balanceRows.value.map((r) => Number(r.total ?? 0)));
 const balanceChange = computed(() => (balanceTotals.value.at(-1) ?? 0) - (balanceTotals.value[0] ?? 0));
-const formatRowDate = (row: Row) => new Date(row.t).toLocaleDateString('fr-CA', { timeZone: 'UTC' });
 
 // The budget is by month: with another period than "Mois par mois" in the
 // header (computer), the current one. A phone picks its month in the tab's bar
@@ -234,41 +232,25 @@ const tabAlerts = computed(() => ({
           </span>
         </CardHeader>
         <CardContent class="flex flex-col gap-4">
-          <!-- How the total moved over the period: the change, the period and
-               the view, then the curve edge to edge in the card (or the table) -->
-          <Tabs v-if="balanceRows.length > 1" default-value="chart" class="gap-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <p class="mr-auto text-sm text-muted-foreground">
-                <span
-                  class="font-medium tabular-nums"
-                  :class="balanceChange < 0 ? 'text-destructive' : 'text-emerald-600'"
-                  >{{ balanceChange > 0 && !amountsHidden ? '+' : '' }}{{ formatCents(balanceChange) }}</span
-                >
-                sur la période
-              </p>
-              <TabsList>
-                <TabsTrigger value="chart" aria-label="Graphique" title="Graphique"><ChartLine /></TabsTrigger>
-                <TabsTrigger value="table" aria-label="Tableau" title="Tableau"><Table2 /></TabsTrigger>
-              </TabsList>
-            </div>
-            <TabsContent value="chart">
-              <TrendChart
-                :values="balanceTotals"
-                :x="balanceTimes"
-                :height="200"
-                main-label="Solde"
-                class="-mx-6 [--chart-gutter:24px]"
-              />
-            </TabsContent>
-            <TabsContent value="table">
-              <SeriesTable
-                :rows="[...balanceRows].reverse()"
-                :series="[TOTAL_SERIES]"
-                bucket-label="Date"
-                :format-bucket="formatRowDate"
-              />
-            </TabsContent>
-          </Tabs>
+          <!-- How the total moved over the period: the change, then the curve
+               edge to edge in the card -->
+          <div v-if="balanceRows.length > 1" class="flex flex-col gap-3">
+            <p class="text-sm text-muted-foreground">
+              <span
+                class="font-medium tabular-nums"
+                :class="balanceChange < 0 ? 'text-destructive' : 'text-emerald-600'"
+                >{{ balanceChange > 0 && !amountsHidden ? '+' : '' }}{{ formatCents(balanceChange) }}</span
+              >
+              sur la période
+            </p>
+            <TrendChart
+              :values="balanceTotals"
+              :x="balanceTimes"
+              :height="200"
+              main-label="Solde"
+              class="-mx-6 [--chart-gutter:24px]"
+            />
+          </div>
           <!-- None yet: the empty list offers the first one, in place of the
                dashed button -->
           <EmptyState

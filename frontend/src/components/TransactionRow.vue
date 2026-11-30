@@ -15,7 +15,7 @@ import AccountLogo from './AccountLogo.vue';
 import ActionMenu from './ActionMenu.vue';
 import { useFinanceData } from '@/composables/useFinanceData';
 import CategoryDot from './CategoryDot.vue';
-import ConfirmDialog from './ConfirmDialog.vue';
+import DeleteTransactionDialog from './DeleteTransactionDialog.vue';
 
 // hideAccount: in a list of one account's transactions, its logo on each row
 // says nothing
@@ -35,9 +35,9 @@ const actions: SheetAction[] = [
   { label: 'Supprimer', icon: Trash2, destructive: true, run: () => (confirmOpen.value = true) },
 ];
 
-async function remove() {
+async function remove(withPeer: boolean) {
   try {
-    await api.deleteTransaction(props.transaction._id);
+    await api.deleteTransaction(props.transaction._id, withPeer);
     emit('changed');
   } catch (err) {
     emit('error', (err as Error).message);
@@ -97,12 +97,7 @@ async function remove() {
           <AccountLogo :account="transaction.account" class="size-6" />
         </template>
       </ActionMenu>
-      <ConfirmDialog
-        v-model:open="confirmOpen"
-        title="Supprimer cette transaction ?"
-        :description="transaction.description"
-        @confirm="remove"
-      />
+      <DeleteTransactionDialog v-model:open="confirmOpen" :transaction="transaction" @confirm="remove" />
     </TableCell>
   </TableRow>
 </template>

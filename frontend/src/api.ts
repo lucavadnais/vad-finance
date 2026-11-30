@@ -140,7 +140,10 @@ export const api = {
   createTransaction: (body: TransactionInput) => request<Transaction>('/transactions', { method: 'POST', body }),
   updateTransaction: (id: string, body: TransactionInput) =>
     request<Transaction>(`/transactions/${id}`, { method: 'PUT', body }),
-  deleteTransaction: (id: string) => request<null>(`/transactions/${id}`, { method: 'DELETE' }),
+  getTransaction: (id: string) => request<Transaction>(`/transactions/${id}`),
+  // withPeer: its linked other side too (a transfer's, in the other account)
+  deleteTransaction: (id: string, withPeer = false) =>
+    request<null>(`/transactions/${id}${withPeer ? '?withPeer=1' : ''}`, { method: 'DELETE' }),
   getTransferCandidates: () => request<TransferCandidate[]>('/transfers/candidates'),
   createTransfer: (body: TransferInput) => request<unknown>('/transfers', { method: 'POST', body }),
   linkTransfer: (ids: [string, string]) => request<null>('/transfers/link', { method: 'POST', body: { ids } }),

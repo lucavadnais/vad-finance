@@ -61,9 +61,10 @@ const error = ref('');
 // A validation message goes away as soon as the rows are edited
 watch(rows, () => (error.value = ''), { deep: true });
 
-// Rows that may already be in the chosen account. Exact ones (same day, label
-// and amount) start unchecked; possible ones stay checked but flagged, since
-// dropping a real transaction silently is worse than a visible duplicate.
+// Rows already in the chosen account (same day, label and amount: the same
+// statement imported again) start unchecked. Possible duplicates (another label
+// or date) aren't flagged here: they go in, and the duplicates dialog opened
+// after the import asks about them, the same one as for any other addition.
 const duplicates = ref(new Map<number, DuplicateMatch>());
 const selected = ref<boolean[]>(rows.value.map(() => true));
 const checking = ref(false);
@@ -80,8 +81,8 @@ watch(
     try {
       const matches = await api.checkDuplicates(id, props.result.transactions);
       if (accountId.value !== id) return; // account changed meanwhile
-      duplicates.value = new Map(matches.map((m) => [m.index, m]));
-      selected.value = rows.value.map((_, i) => duplicates.value.get(i)?.kind !== 'exact');
+      duplicates.value = new Map(matches.filter((m) => m.kind === 'exact').map((m) => [m.index, m]));
+      selected.value = rows.value.map((_, i) => !duplicates.value.has(i));
     } catch (err) {
       error.value = (err as Error).message;
     } finally {
@@ -110,8 +111,7 @@ watch(accountId, () => {
 const currentCents = computed(() =>
   firstImport.value && currentBalance.value.trim() ? toCents(currentBalance.value) : null,
 );
-const exactCount = computed(() => [...duplicates.value.values()].filter((d) => d.kind === 'exact').length);
-const possibleCount = computed(() => duplicates.value.size - exactCount.value);
+const exactCount = computed(() => duplicates.value.size);
 
 function onOpenChange(open: boolean) {
   if (!open && !saving.value) emit('cancel');
@@ -151,7 +151,7 @@ async function submit() {
       allowDuplicates: true,
       currentBalanceCents: currentCents.value ?? undefined,
     });
-    // Unchecked rows (duplicates left out) count as skipped
+    // Unchecked rows (left out) count as skipped
     const total = { ...summary, skipped: summary.skipped + count.value - selectedCount.value };
     emit('done', account.value, total);
   } catch (err) {
@@ -205,9 +205,7 @@ async function submit() {
                   <TableCell class="min-w-64 whitespace-normal">
                     <Input v-model="t.description" :aria-label="`Description du ${t.date}`" class="h-8" />
                     <div v-if="duplicates.get(i)" class="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-                      <Badge :variant="duplicates.get(i)!.kind === 'exact' ? 'secondary' : 'outline'">
-                        {{ duplicates.get(i)!.kind === 'exact' ? 'Déjà présente' : 'Doublon possible' }}
-                      </Badge>
+                      <Badge variant="secondary">Déjà présente</Badge>
                       <span class="text-muted-foreground">
                         {{ formatDate(duplicates.get(i)!.match.date) }} · {{ duplicates.get(i)!.match.description }}
                       </span>
@@ -269,14 +267,11 @@ async function submit() {
           </section>
 
           <p class="text-sm text-muted-foreground">
-            <template v-if="!account">Choisissez le compte pour vérifier les doublons.</template>
-            <template v-else-if="checking">Recherche des doublons…</template>
+            <template v-if="!account">Choisissez le compte pour écarter les transactions déjà présentes.</template>
+            <template v-else-if="checking">Recherche des transactions déjà présentes…</template>
             <template v-else>
               {{ selectedCount }} transaction(s) sur {{ count }} seront ajoutées à « {{ account.name }} ».
               <template v-if="exactCount > 0"> {{ exactCount }} déjà présente(s), décochée(s). </template>
-              <template v-if="possibleCount > 0">
-                {{ possibleCount }} doublon(s) possible(s) à vérifier : décochez celles déjà saisies.
-              </template>
             </template>
           </p>
 

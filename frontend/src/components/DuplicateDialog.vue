@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Saved transactions that may be the same one (same account and amount, a few
-// days apart): delete one side, or mark the pair as not a duplicate. In a
+// days apart): delete one side, or keep both (marks the pair as not a duplicate). In a
 // dialog (see useDuplicateReview); closing it leaves the pairs for later, an icon next
 // to the transactions card's title reopens them.
 import type { DuplicatePair, TransferSide } from '@/types';
@@ -18,9 +18,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { duplicateKey, useDuplicateReview } from '@/composables/useDuplicateReview';
-import ConfirmDialog from './ConfirmDialog.vue';
+import DeleteTransactionDialog from './DeleteTransactionDialog.vue';
 
 const emit = defineEmits<{ changed: []; error: [message: string] }>();
 
@@ -54,75 +53,64 @@ function askDelete(t: TransferSide) {
   toDelete.value = t;
   confirmOpen.value = true;
 }
-function remove() {
+function remove(withPeer: boolean) {
   const t = toDelete.value;
-  if (t) run(() => api.deleteTransaction(t._id));
+  if (t) run(() => api.deleteTransaction(t._id, withPeer));
 }
 const ignore = (p: DuplicatePair) => run(() => api.ignoreDuplicate([p.a._id, p.b._id]));
 </script>
 
 <template>
   <Dialog v-model:open="open">
-    <DialogContent class="sm:max-w-3xl">
+    <DialogContent class="sm:max-w-lg">
       <DialogHeader>
         <DialogTitle>Doublons possibles</DialogTitle>
         <DialogDescription>
-          Même compte et même montant, à 3 jours d'écart au plus. Supprimez celle en trop, ou indiquez que ce ne sont pas
-          des doublons.
+          Même compte et même montant, à 3 jours d'écart au plus. Supprimez celle en trop, ou gardez les deux.
         </DialogDescription>
       </DialogHeader>
       <DialogBody>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Compte</TableHead>
-              <TableHead>Transactions</TableHead>
-              <TableHead class="text-right">Montant</TableHead>
-              <TableHead />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            <TableRow v-for="p in pairs" :key="duplicateKey(p)">
-              <TableCell class="align-top font-medium">{{ p.a.account.name }}</TableCell>
-              <TableCell class="whitespace-normal">
-                <Badge :variant="p.kind === 'exact' ? 'secondary' : 'outline'" class="mb-1.5">
-                  {{ p.kind === 'exact' ? 'Identiques' : 'Similaires' }}
-                </Badge>
-                <div v-for="t in [p.a, p.b]" :key="t._id" class="flex items-center gap-2 text-sm">
-                  <span class="text-muted-foreground tabular-nums">{{ formatDate(t.date) }}</span>
-                  <span class="flex-1">{{ t.description || '—' }}</span>
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    :disabled="busy"
-                    aria-label="Supprimer celle-ci"
-                    @click="askDelete(t)"
-                  >
-                    <Trash2 />
-                  </Button>
-                </div>
-              </TableCell>
-              <TableCell class="align-top text-right tabular-nums">{{ formatCents(p.a.amountCents) }}</TableCell>
-              <TableCell class="align-top text-right">
-                <Button size="sm" variant="outline" :disabled="busy" @click="ignore(p)">Pas un doublon</Button>
-              </TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
+        <!-- One card per pair: what both share (account, amount) once on top,
+             then the two transactions, each with its delete button -->
+        <ul class="flex flex-col gap-3">
+          <li v-for="p in pairs" :key="duplicateKey(p)" class="rounded-xl border p-3">
+            <div class="flex items-center gap-2">
+              <span class="min-w-0 truncate font-medium">{{ p.a.account.name }}</span>
+              <Badge :variant="p.kind === 'exact' ? 'secondary' : 'outline'">
+                {{ p.kind === 'exact' ? 'Identiques' : 'Similaires' }}
+              </Badge>
+              <span class="ml-auto font-medium whitespace-nowrap tabular-nums">{{ formatCents(p.a.amountCents) }}</span>
+            </div>
+            <ul class="mt-2 divide-y">
+              <li v-for="t in [p.a, p.b]" :key="t._id" class="flex items-center gap-3 py-1">
+                <span class="shrink-0 text-sm whitespace-nowrap text-muted-foreground tabular-nums">
+                  {{ formatDate(t.date) }}
+                </span>
+                <span class="min-w-0 flex-1 truncate text-sm" :title="t.description">{{ t.description || '—' }}</span>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  :disabled="busy"
+                  aria-label="Supprimer celle-ci"
+                  title="Supprimer celle-ci"
+                  @click="askDelete(t)"
+                >
+                  <Trash2 />
+                </Button>
+              </li>
+            </ul>
+            <div class="mt-2 flex justify-end">
+              <Button size="sm" variant="outline" class="max-sm:w-full" :disabled="busy" @click="ignore(p)">
+                Garder les deux
+              </Button>
+            </div>
+          </li>
+        </ul>
       </DialogBody>
       <DialogFooter>
-        <Button variant="outline" @click="open = false">Plus tard</Button>
+        <Button @click="open = false">Plus tard</Button>
       </DialogFooter>
-      <ConfirmDialog
-        v-model:open="confirmOpen"
-        title="Supprimer cette transaction ?"
-        :description="
-          toDelete
-            ? `${formatDate(toDelete.date)} · ${toDelete.description} · ${formatCents(toDelete.amountCents)}`
-            : ''
-        "
-        @confirm="remove"
-      />
+      <DeleteTransactionDialog v-model:open="confirmOpen" :transaction="toDelete" @confirm="remove" />
     </DialogContent>
   </Dialog>
 </template>

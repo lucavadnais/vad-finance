@@ -222,12 +222,12 @@ export async function replaceAutoCreated(user, account, rows) {
   return { rest: rows.filter((_, i) => !usedRows.has(i)), replaced: usedRows.size };
 }
 
-// Deletes a transaction. A side the app created goes with it; a real other
-// side stays, unlinked.
-export async function deleteTransaction(transaction) {
+// Deletes a transaction. Its linked other side (a transfer's, in the other
+// account) goes with it when `withPeer` (the user was asked), else it stays,
+// unlinked.
+export async function deleteTransaction(transaction, { withPeer = false } = {}) {
   const { user } = transaction;
-  const peer = transaction.transferPeer && (await Transaction.findOne({ _id: transaction.transferPeer, user }));
-  if (peer?.autoCreated) await Transaction.deleteOne({ _id: peer._id, user });
+  if (withPeer && transaction.transferPeer) await Transaction.deleteOne({ _id: transaction.transferPeer, user });
   else await unlinkTransfer(transaction);
   await Transaction.deleteOne({ _id: transaction._id, user });
 }

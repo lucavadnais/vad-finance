@@ -54,6 +54,10 @@ export function tint(hex: string, amount: number) {
   return toHex(toRgb(hex).map((v) => v + (target - v) * Math.abs(amount)));
 }
 
+// Past a forecast (spending or income): a darker shade of its color
+export const darker = (color: string) =>
+  /^#[0-9a-f]{6}$/i.test(color) ? tint(color, -0.4) : `color-mix(in srgb, ${color} 60%, black)`;
+
 // Shades of a group's color offered to its categories, from darkest to
 // lightest; the color itself sits in the middle (index 4)
 const SHADE_AMOUNTS = [-0.48, -0.36, -0.24, -0.12, 0, 0.15, 0.3, 0.45, 0.6];

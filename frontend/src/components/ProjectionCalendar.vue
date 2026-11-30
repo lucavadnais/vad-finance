@@ -1,16 +1,19 @@
 <script setup lang="ts">
 // The month's projections on the shadcn calendar, with each day's projections
-// in its cell; each one opens its edit dialog. The arrows step through the
+// in its cell; each one opens its edit dialog, the day itself a new one on
+// that date (`add` with it, as 'YYYY-MM-DD'). The arrows step through the
 // months from `min` to `max`. On a phone, a schedule instead: a grid of seven
 // narrow days has no room for the names; the month is picked above it.
 import type { DateValue } from '@internationalized/date';
-import type { Projection } from '@/types';
+import type { Category, Projection, Transaction } from '@/types';
 import type { Month } from '@/lib/projections';
 import { computed } from 'vue';
 import { CalendarDate } from '@internationalized/date';
 import { CalendarRoot } from 'reka-ui';
-import { CalendarClock } from '@lucide/vue';
+import { ArrowDownLeft, ArrowUpRight, CalendarClock } from '@lucide/vue';
 import { formatCents } from '@/api';
+import { NO_COLOR, isDark } from '@/lib/colors';
+import { budget, forecastProgress } from '@/lib/budget';
 import { occurrences } from '@/lib/projections';
 import { cn } from '@/lib/utils';
 import {
@@ -26,11 +29,68 @@ import {
   CalendarNextButton,
   CalendarPrevButton,
 } from '@/components/ui/calendar';
+import { useFinanceData } from '@/composables/useFinanceData';
 import EmptyState from './EmptyState.vue';
+import ForecastProgress from './ForecastProgress.vue';
 
 const month = defineModel<Month>({ required: true });
-const props = defineProps<{ projections: Projection[]; min: Month; max: Month }>();
-const emit = defineEmits<{ add: []; edit: [projection: Projection] }>();
+const props = defineProps<{
+  projections: Projection[];
+  transactions: Transaction[];
+  categories: Category[];
+  min: Month;
+  max: Month;
+}>();
+const emit = defineEmits<{ add: [date?: string]; edit: [projection: Projection] }>();
+
+const { categoryColors } = useFinanceData();
+
+// A forecast as a block in its category's exact color (the same as in the
+// overview, shades of a group included), its text white or dark to stay
+// readable on it. Money in or out told by its arrow, in the text's color; the
+// progress bar in its own colors
+const chipStyle = (p: Projection) => {
+  const color = colorOf(p);
+  return { background: color, color: isDark(color) ? '#fff' : '#171717' };
+};
+// Its progress bar, the label inside (ForecastProgress)
+const barProps = (p: Projection, day: number) => {
+  const pr = progressOf(p, day)!;
+  return {
+    percent: pr.overCents > 0 ? 100 : pr.percent,
+    // Rounded down: "100 %" never shows before it is reached; then a check.
+    // Nothing yet: still to come, or not paid (received) by its day
+    label:
+      pr.overCents > 0
+        ? `+${formatCents(pr.overCents)}`
+        : pr.percent > 0
+          ? `${Math.floor(pr.percent)} %`
+          : Date.UTC(month.value.year, month.value.month, day) > today
+            ? 'À venir'
+            : p.kind === 'expense'
+              ? 'Non payé'
+              : 'Non reçu',
+    done: pr.overCents === 0 && pr.percent >= 100,
+  };
+};
+const colorOf = (p: Projection) => (p.category && categoryColors.value.get(p.category)) || NO_COLOR;
+
+// Each forecast's progress against its category's spending (lib/budget.ts)
+const progress = computed(() =>
+  forecastProgress(budget(props.projections, props.transactions, props.categories, month.value)),
+);
+const progressOf = (p: Projection, day: number) => progress.value.get(`${p._id}:${day}`);
+const barTitle = (p: Projection, day: number) => {
+  const pr = progressOf(p, day)!;
+  return pr.overCents > 0
+    ? `${formatCents(pr.overCents)} au-delà de la prévision`
+    : pr.percent >= 100
+      ? 'Prévision atteinte'
+      : `${Math.floor(pr.percent)} % réalisé`;
+};
+
+// No sign: the arrow already tells money in from money out
+const amount = (cents: number) => formatCents(Math.abs(cents));
 
 const toDate = ({ year, month }: Month, day = 1) => new CalendarDate(year, month + 1, day);
 
@@ -52,6 +112,8 @@ const byDay = computed(() => {
   }
   return days;
 });
+// A day clicked: a new forecast on it
+const addOn = (d: DateValue) => emit('add', d.toString());
 const isShown = (d: DateValue) => d.year === month.value.year && d.month === month.value.month + 1;
 
 // The schedule: the days with projections, in order, each with its weekday;
@@ -84,13 +146,19 @@ const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
       @action="emit('add')"
     />
     <ol v-else class="flex flex-col">
+      <!-- A day already past: faded, its forecasts too -->
       <li
         v-for="d in schedule"
         :key="d.day"
         class="flex gap-4 border-t py-3 first:border-t-0"
         :class="d.time < today && 'opacity-60'"
       >
-        <div class="flex w-10 shrink-0 flex-col items-center">
+        <button
+          type="button"
+          class="flex w-10 shrink-0 flex-col items-center self-start rounded-md active:bg-muted"
+          :aria-label="`Ajouter une prévision le ${d.day}`"
+          @click="addOn(toDate(month, d.day))"
+        >
           <span class="text-xs text-muted-foreground uppercase">{{ d.weekday.replace('.', '') }}</span>
           <span
             class="flex size-8 items-center justify-center rounded-full text-lg font-semibold tabular-nums"
@@ -98,24 +166,33 @@ const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
           >
             {{ d.day }}
           </span>
-        </div>
+        </button>
         <div class="flex min-w-0 flex-1 flex-col gap-1.5">
           <button
             v-for="o in d.items"
             :key="o.projection._id"
             type="button"
-            :class="
-              cn(
-                'flex min-w-0 items-center gap-3 rounded-md px-3 py-2 text-left text-sm',
-                o.signedCents < 0
-                  ? 'bg-destructive/10 text-destructive active:bg-destructive/20'
-                  : 'bg-emerald-600/10 text-emerald-700 active:bg-emerald-600/20',
-              )
-            "
+            class="flex min-w-0 flex-col gap-2 rounded-lg px-3 py-2.5 text-left text-sm shadow-xs transition active:scale-[0.98]"
+            :style="chipStyle(o.projection)"
             @click="emit('edit', o.projection)"
           >
-            <span class="truncate font-medium">{{ o.projection.name }}</span>
-            <span class="ml-auto shrink-0 tabular-nums">{{ formatCents(o.signedCents) }}</span>
+            <!-- Its name, then its amount with the arrow before it: money out or in -->
+            <span class="flex min-w-0 items-center gap-2">
+              <span class="truncate font-medium">{{ o.projection.name }}</span>
+              <component
+                :is="o.signedCents < 0 ? ArrowUpRight : ArrowDownLeft"
+                class="-mr-1 ml-auto size-4 shrink-0 opacity-75"
+                :aria-label="o.signedCents < 0 ? 'Dépense' : 'Revenu'"
+              />
+              <span class="shrink-0 tabular-nums">{{ amount(o.signedCents) }}</span>
+            </span>
+            <!-- Its progress against the forecast -->
+            <ForecastProgress
+              v-if="progressOf(o.projection, d.day)"
+              v-bind="barProps(o.projection, d.day)"
+              size="lg"
+              :title="barTitle(o.projection, d.day)"
+            />
           </button>
         </div>
       </li>
@@ -136,8 +213,9 @@ const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
     <CalendarHeader class="pt-0">
       <CalendarHeading class="first-letter:uppercase" />
       <nav class="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between">
-        <CalendarPrevButton />
-        <CalendarNextButton />
+        <!-- Fully shown: the default half opacity reads as disabled -->
+        <CalendarPrevButton class="opacity-100 hover:bg-muted" />
+        <CalendarNextButton class="opacity-100 hover:bg-muted" />
       </nav>
     </CalendarHeader>
 
@@ -149,19 +227,27 @@ const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
       </CalendarGridHead>
       <CalendarGridBody>
         <CalendarGridRow v-for="(week, i) in m.rows" :key="i" class="border-t">
-          <CalendarCell v-for="d in week" :key="d.toString()" :date="d" class="min-w-0">
+          <!-- The cell as tall as its row (the day with the most forecasts), the
+               day filling it: anywhere in it adds one -->
+          <CalendarCell v-for="d in week" :key="d.toString()" :date="d" class="flex min-w-0">
             <CalendarCellTrigger
               :day="d"
               :month="m.value"
               as="div"
+              :title="`Ajouter une prévision le ${d.day}`"
               :class="
                 cn(
-                  'flex size-auto min-h-20 w-full flex-col items-stretch justify-start gap-1 rounded-none p-1 hover:bg-transparent',
+                  'flex h-auto min-h-20 w-full cursor-pointer flex-col items-stretch justify-start gap-1 rounded-none p-1 hover:bg-muted/50 has-[button:hover]:bg-transparent',
                   // Today: its number circled, not the whole cell
                   '[&[data-today]:not([data-selected])]:bg-transparent [&[data-today]_.day]:bg-primary [&[data-today]_.day]:text-primary-foreground',
                   'data-[outside-view]:opacity-40',
+                  // A day already past (of the month shown): faded, its
+                  // forecasts too, as on a phone
+                  isShown(d) && Date.UTC(d.year, d.month - 1, d.day) < today && 'opacity-60',
                 )
               "
+              @click="addOn(d)"
+              @keydown.enter="addOn(d)"
             >
               <span class="day flex size-6 items-center justify-center self-start rounded-full text-xs tabular-nums">
                 {{ d.day }}
@@ -171,20 +257,28 @@ const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
                   v-for="o in byDay.get(d.day)"
                   :key="o.projection._id"
                   type="button"
-                  :title="`${o.projection.name} · ${formatCents(o.signedCents)}`"
-                  :class="
-                    cn(
-                      'flex min-w-0 cursor-pointer flex-col rounded px-1 py-0.5 text-left text-xs leading-tight',
-                      o.signedCents < 0
-                        ? 'bg-destructive/10 text-destructive hover:bg-destructive/20'
-                        : 'bg-emerald-600/10 text-emerald-700 hover:bg-emerald-600/20 dark:text-emerald-400',
-                    )
-                  "
-                  @click="emit('edit', o.projection)"
+                  :title="`${o.projection.name} · ${amount(o.signedCents)}`"
+                  class="flex min-w-0 cursor-pointer flex-col gap-1 rounded-md px-1.5 py-1.5 text-left text-xs leading-tight shadow-xs transition hover:shadow-md hover:ring-2 hover:ring-foreground/20"
+                  :style="chipStyle(o.projection)"
+                  @click.stop="emit('edit', o.projection)"
                   @keydown.stop
                 >
                   <span class="truncate font-medium">{{ o.projection.name }}</span>
-                  <span class="hidden truncate tabular-nums sm:block">{{ formatCents(o.signedCents) }}</span>
+                  <!-- Its amount, the arrow before it: money out or in -->
+                  <span class="flex min-w-0 items-center gap-0.5">
+                    <component
+                      :is="o.signedCents < 0 ? ArrowUpRight : ArrowDownLeft"
+                      class="size-3 shrink-0 opacity-75"
+                      :aria-label="o.signedCents < 0 ? 'Dépense' : 'Revenu'"
+                    />
+                    <span class="truncate tabular-nums">{{ amount(o.signedCents) }}</span>
+                  </span>
+                  <!-- How far it got: the share, or past it -->
+                  <ForecastProgress
+                    v-if="progressOf(o.projection, d.day)"
+                    v-bind="barProps(o.projection, d.day)"
+                    :title="barTitle(o.projection, d.day)"
+                  />
                 </button>
               </template>
             </CalendarCellTrigger>

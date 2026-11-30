@@ -8,9 +8,11 @@ import type { Category, Projection, Transaction } from '@/types';
 import type { Month } from '@/lib/projections';
 import { addMonths, currentMonth, monthLabel } from '@/lib/projections';
 import { defineAsyncComponent, ref } from 'vue';
-import { CalendarDays, LayoutGrid } from '@lucide/vue';
+import { CalendarDays, LayoutGrid, Maximize2 } from '@lucide/vue';
 import { api } from '@/api';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { BudgetFocus } from './BudgetOverview.vue';
 import BudgetOverview from './BudgetOverview.vue';
@@ -42,15 +44,21 @@ const calendarMax = addMonths(now, 120);
 const selected = ref<string | null>(null);
 const focus = ref<BudgetFocus | null>(null);
 
+// The calendar enlarged, nearly the whole screen (computer only)
+const calendarExpanded = ref(false);
+
 // Dialog listing them all
 const listOpen = ref(false);
 
-// Dialog adding a projection, or editing `editing`
+// Dialog adding a projection (from `newDate`, a day clicked in the calendar),
+// or editing `editing`
 const dialogOpen = ref(false);
 const editing = ref<Projection | null>(null);
+const newDate = ref<string | undefined>();
 
-function openDialog(p: Projection | null) {
+function openDialog(p: Projection | null, date?: string) {
   editing.value = p;
+  newDate.value = date;
   dialogOpen.value = true;
 }
 
@@ -120,19 +128,58 @@ async function remove(p: Projection) {
 
       <!-- The month's forecasts day by day, each opening its edition -->
       <section v-else class="flex flex-col gap-3">
-        <div>
-          <h3 class="text-sm font-medium first-letter:uppercase">Calendrier · {{ monthLabel(month) }}</h3>
-          <p class="text-sm text-muted-foreground">Touchez une prévision pour la modifier.</p>
+        <div class="flex items-start gap-2">
+          <div class="min-w-0 flex-1">
+            <h3 class="text-sm font-medium first-letter:uppercase">Calendrier · {{ monthLabel(month) }}</h3>
+            <p class="text-sm text-muted-foreground">
+              Touchez une prévision pour la modifier, ou un jour pour en ajouter une.
+            </p>
+          </div>
+          <!-- Computer: enlarged, nearly the whole screen -->
+          <Button
+            variant="outline"
+            size="icon-sm"
+            class="max-md:hidden"
+            aria-label="Agrandir le calendrier"
+            title="Agrandir le calendrier"
+            @click="calendarExpanded = true"
+          >
+            <Maximize2 />
+          </Button>
         </div>
         <ProjectionCalendar
           v-model="month"
           :projections="projections"
+          :transactions="transactions"
+          :categories="categories"
           :min="calendarMin"
           :max="calendarMax"
-          @add="openDialog(null)"
+          @add="(date?: string) => openDialog(null, date)"
           @edit="openDialog"
         />
       </section>
+
+      <!-- The calendar enlarged: the same one, its days with more room -->
+      <Dialog v-model:open="calendarExpanded">
+        <DialogContent class="h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[min(90rem,calc(100%-2rem))]">
+          <DialogHeader>
+            <DialogTitle class="first-letter:uppercase">Calendrier · {{ monthLabel(month) }}</DialogTitle>
+            <DialogDescription>
+              Touchez une prévision pour la modifier, ou un jour pour en ajouter une.
+            </DialogDescription>
+          </DialogHeader>
+          <ProjectionCalendar
+            v-model="month"
+            :projections="projections"
+            :transactions="transactions"
+            :categories="categories"
+            :min="calendarMin"
+            :max="calendarMax"
+            @add="(date?: string) => openDialog(null, date)"
+            @edit="openDialog"
+          />
+        </DialogContent>
+      </Dialog>
 
       <ProjectionListDialog
         v-model:open="listOpen"
@@ -146,6 +193,7 @@ async function remove(p: Projection) {
         v-model:open="dialogOpen"
         :categories="categories"
         :projection="editing"
+        :date="newDate"
         @saved="emit('changed')"
         @remove="remove"
       />

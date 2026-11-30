@@ -44,13 +44,15 @@ const emit = defineEmits<{ add: []; manage: []; edit: [projection: Projection] }
 export interface BudgetFocus {
   label: string;
   color: string;
+  // Spending or income: past the forecast, "Au-delà de la prévision" or "Extra"
+  kind: 'expense' | 'income';
   plannedCents: number;
   actualCents: number;
-  // Spending past its forecast
+  // The buffer past its amount (in red; a category past its forecast is not)
   over: boolean;
   // Its transactions, listed beside the chart: a category's this month; for
-  // the buffer, what drew on it (spending with no forecast, or in a category
-  // past its forecast); for "Non prévu", the spending (or income) with no
+  // the buffer, what drew on it (spending in categories with no forecast);
+  // for "Non prévu", the spending (or income) with no
   // forecast. `transactionsEmpty`: said when there are none
   transactions?: Transaction[];
   transactionsEmpty?: string;
@@ -83,7 +85,15 @@ const netCents = computed(() => estimatedMonth(data.value, settings.value.budget
 // to do about it, instead of the pill
 const alert = computed(() => {
   const s = section.value.summary;
-  if (kind.value === 'expense' && s.overrunCents > 0) return { kind: 'overrun' as const, cents: s.overrunCents };
+  // Past the forecasts and the buffer together. What weighs most says what to
+  // do: the categories past their forecast, adjust them; the spending with no
+  // forecast, more buffer
+  if (kind.value === 'expense' && s.overrunCents > 0)
+    return {
+      kind: 'overrun' as const,
+      cents: s.overrunCents,
+      buffer: section.value.unplannedCents > s.overCents,
+    };
   if (kind.value === 'income' && s.lateCents > 0) return { kind: 'late' as const, cents: s.lateCents };
   return null;
 });
@@ -118,9 +128,9 @@ type CategoryCard = {
 // The buffer's card: its color crossed by faint stripes, a reserve put aside
 const BUFFER_BACKGROUND = `repeating-linear-gradient(135deg, rgb(255 255 255 / 0.07) 0 6px, transparent 6px 14px), ${BUFFER_COLOR}`;
 
-// "Non prévu": with no buffer only (income has none). Spending past the
-// forecasts, or with none, is the buffer's: its card lists those transactions,
-// past its amount if need be
+// "Non prévu": with no buffer only (income has none). Spending with no
+// forecast is the buffer's: its card lists those transactions, past its amount
+// if need be. Spending past a category's forecast stays on that category's card
 const showUnplanned = computed(() => section.value.unplanned.length > 0 && section.value.summary.bufferCents === 0);
 // Categories with a forecast, biggest first (the order of lib/budget.ts); the
 // forecasts with no category share one card; then the buffer
@@ -151,8 +161,8 @@ const cards = computed<CategoryCard[]>(() => {
       buffer: true,
       projections: [],
       plannedCents: s.summary.bufferCents,
-      // All that went past the forecasts: over its amount, an overrun
-      actualCents: s.summary.extraCents,
+      // The spending with no forecast: over its amount, an overrun
+      actualCents: s.unplannedCents,
     });
   return list;
 });
@@ -182,16 +192,9 @@ function monthTransactions(keys: Set<string>) {
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
 }
 const unplannedTransactions = computed(() => monthTransactions(new Set(section.value.unplanned.map((r) => r.key))));
-// What drew on the buffer: the spending with no forecast, and the categories
-// past theirs
-const bufferTransactions = computed(() =>
-  monthTransactions(
-    new Set([
-      ...section.value.unplanned.map((r) => r.key),
-      ...section.value.compared.filter((r) => r.actualCents > r.plannedCents).map((r) => r.key),
-    ]),
-  ),
-);
+// What drew on the buffer: the spending with no forecast (the categories past
+// theirs keep it on their own card)
+const bufferTransactions = unplannedTransactions;
 
 // "Non prévu" selected, like a card (its key)
 const UNPLANNED = 'unplanned';
@@ -203,6 +206,7 @@ watchEffect(() => {
     focus.value = {
       label: 'Non prévu',
       color: NO_COLOR,
+      kind: kind.value,
       plannedCents: 0,
       actualCents: section.value.unplannedCents,
       over: false,
@@ -217,9 +221,12 @@ watchEffect(() => {
     ? {
         label: c.label,
         color: c.color,
+        kind: kind.value,
         plannedCents: c.plannedCents,
         actualCents: c.actualCents,
-        over: kind.value === 'expense' && c.actualCents > c.plannedCents,
+        // Red for the buffer past its amount only: a category past its
+        // forecast shows it in a darker shade of its color
+        over: kind.value === 'expense' && !!c.buffer && c.actualCents > c.plannedCents,
         buffer: c.buffer,
         // Not "Sans catégorie": its forecasts have no transactions of their own
         transactions: c.buffer
@@ -421,13 +428,17 @@ function springBack(velocity: number) {
       <TriangleAlert class="mt-0.5 size-4 shrink-0 text-destructive" />
       <div class="flex flex-col items-start gap-1.5">
         <p v-if="alert.kind === 'overrun'">
-          Attention, vos dépenses dépassent vos prévisions de
-          <strong class="text-destructive tabular-nums">{{ formatCents(alert.cents) }}</strong
+          Attention, vos dépenses dépassent vos prévisions{{
+            section.summary.bufferCents > 0 ? ' et votre marge' : ''
+          }}
+          de <strong class="text-destructive tabular-nums">{{ formatCents(alert.cents) }}</strong
           >.
           {{
-            section.summary.bufferCents > 0
-              ? 'Votre marge pour les imprévus est épuisée : pensez à l’augmenter.'
-              : 'Pensez à prévoir une marge pour les petites dépenses imprévues.'
+            !alert.buffer
+              ? 'Certaines catégories dépassent leur prévision : pensez à les ajuster.'
+              : section.summary.bufferCents > 0
+                ? 'Votre marge pour les imprévus est épuisée : pensez à l’augmenter.'
+                : 'Pensez à prévoir une marge pour les petites dépenses imprévues.'
           }}
         </p>
         <p v-else>
@@ -438,10 +449,10 @@ function springBack(velocity: number) {
         <button
           type="button"
           class="font-medium text-primary underline underline-offset-4 hover:no-underline"
-          @click="alert.kind === 'overrun' ? openSettings('budget') : emit('manage')"
+          @click="alert.kind === 'overrun' && alert.buffer ? openSettings('budget') : emit('manage')"
         >
           {{
-            alert.kind === 'late'
+            alert.kind === 'late' || !alert.buffer
               ? 'Gérer les prévisions'
               : section.summary.bufferCents > 0
                 ? 'Augmenter la marge'

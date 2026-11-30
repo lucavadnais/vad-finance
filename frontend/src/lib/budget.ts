@@ -99,6 +99,42 @@ export function budget(
   return { expense: all.filter((r) => r.kind === 'expense'), income: all.filter((r) => r.kind === 'income') };
 }
 
+// One forecast's progress in the calendar, as its category's card counts it in
+// the overview: the category's spending (or income) this month fills its
+// forecasts day after day, so the first week's groceries fill up before the
+// second's. Past the category's whole forecast (its overrun, as summed up in
+// budgetSection), the last one shows it.
+export interface ForecastProgress {
+  // Share of this forecast reached, 0 to 100
+  percent: number;
+  // The category past its whole forecast (on its last forecast only)
+  overCents: number;
+}
+
+// Keyed "projectionId:day"; none for the forecasts with no category, nor in
+// categories with no forecast (nothing to compare them with)
+export function forecastProgress(b: Budget) {
+  const map = new Map<string, ForecastProgress>();
+  for (const r of [...b.expense, ...b.income]) {
+    if (r.uncategorized || r.plannedCents === 0) continue;
+    const list = r.forecasts
+      .flatMap((f) =>
+        f.days.map((day) => ({ key: `${f.projection._id}:${day}`, day, cents: f.projection.amountCents })),
+      )
+      .sort((a, b) => a.day - b.day);
+    let before = 0;
+    list.forEach((o, i) => {
+      const reached = Math.min(o.cents, Math.max(0, r.actualCents - before));
+      map.set(o.key, {
+        percent: o.cents > 0 ? (reached / o.cents) * 100 : 0,
+        overCents: i === list.length - 1 ? Math.max(0, r.actualCents - r.plannedCents) : 0,
+      });
+      before += o.cents;
+    });
+  }
+  return map;
+}
+
 export function sum(rows: BudgetRow[]) {
   let plannedCents = 0;
   let dueCents = 0;
@@ -115,17 +151,18 @@ export function sum(rows: BudgetRow[]) {
 // overrun in one category hide behind a bill not charged yet in another):
 // - leftCents: forecast not reached yet (still to spend, or to receive)
 // - lateCents: part of it already due by today (shown for income: not received)
-// - extraCents: above the forecasts, plus everything with no forecast
+// - overCents: above the forecasts, category by category (stays in its category)
+// - extraCents: overCents plus everything with no forecast
 function summarize(compared: BudgetRow[], unplannedCents: number) {
   let leftCents = 0;
   let lateCents = 0;
-  let extraCents = unplannedCents;
+  let overCents = 0;
   for (const r of compared) {
     leftCents += Math.max(0, r.plannedCents - r.actualCents);
     lateCents += Math.max(0, r.dueCents - r.actualCents);
-    extraCents += Math.max(0, r.actualCents - r.plannedCents);
+    overCents += Math.max(0, r.actualCents - r.plannedCents);
   }
-  return { leftCents, lateCents, extraCents };
+  return { leftCents, lateCents, overCents, extraCents: overCents + unplannedCents };
 }
 
 // The whole month, estimated: what already came in and went out, plus the
@@ -137,22 +174,24 @@ export function estimatedMonth(b: Budget, bufferCents: number, past: boolean) {
   const expense = budgetSection(b.expense, bufferCents);
   const incomeCents = sum(b.income).actualCents + (past ? 0 : income.summary.leftCents);
   const spendingCents =
-    sum(b.expense).actualCents + (past ? 0 : expense.summary.leftCents + bufferCents - expense.summary.bufferUsedCents);
+    sum(b.expense).actualCents + (past ? 0 : expense.summary.leftCents + expense.summary.bufferLeftCents);
   return { incomeCents, spendingCents, netCents: incomeCents - spendingCents };
 }
 
 // One side of the budget (income or spending) summed up the way the budget
 // card shows it: compared rows, then the categories with no forecast (folded),
 // then the forecasts with no category (nothing to compare them with). For
-// spending, the monthly buffer is planned too, and absorbs what goes over the
-// forecasts (or has none) before it counts as an overrun.
+// spending, the monthly buffer is planned too: the spending in categories with
+// no forecast draws on it. Spending past a category's forecast stays in that
+// category (not the buffer's), but the buffer is still the tolerance before
+// anything counts as an overrun: past the forecasts and the buffer, together.
 export function budgetSection(rows: BudgetRow[], bufferCents = 0) {
   const compared = rows.filter((r) => !r.uncategorized && r.plannedCents > 0);
   const unplanned = rows.filter((r) => !r.uncategorized && r.plannedCents === 0);
   const uncategorized = rows.filter((r) => r.uncategorized);
   const unplannedCents = sum(unplanned).actualCents;
   const summary = summarize(compared, unplannedCents);
-  const bufferUsedCents = Math.min(summary.extraCents, bufferCents);
+  const bufferUsedCents = Math.min(unplannedCents, bufferCents);
   const total = sum(rows);
   return {
     compared,
@@ -161,6 +200,18 @@ export function budgetSection(rows: BudgetRow[], bufferCents = 0) {
     unplannedCents,
     // Every forecast counts in the planned total, like in the net
     total: { ...total, plannedCents: total.plannedCents + bufferCents },
-    summary: { ...summary, bufferCents, bufferUsedCents, overrunCents: summary.extraCents - bufferUsedCents },
+    summary: {
+      ...summary,
+      bufferCents,
+      bufferUsedCents,
+      // What the buffer did not cover (spending with no forecast past it)
+      bufferOverCents: unplannedCents - bufferUsedCents,
+      // What is left of the buffer as a tolerance: the overruns of the
+      // categories eat it too, though they stay on their own card
+      bufferLeftCents: Math.max(0, bufferCents - summary.extraCents),
+      // Past the forecasts and the buffer: the overruns of the categories and
+      // the spending with no forecast, less the buffer
+      overrunCents: Math.max(0, summary.extraCents - bufferCents),
+    },
   };
 }

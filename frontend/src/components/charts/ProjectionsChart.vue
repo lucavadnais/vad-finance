@@ -15,7 +15,7 @@ import { ChevronDown } from '@lucide/vue';
 import { VisAxis, VisStackedBar, VisXYContainer } from '@unovis/vue';
 import { amountTickFormat, formatCents } from '@/api';
 import { budget, budgetSection } from '@/lib/budget';
-import { BUFFER_COLOR, tint, withAlpha } from '@/lib/colors';
+import { BUFFER_COLOR, darker, withAlpha } from '@/lib/colors';
 import { monthLabel } from '@/lib/projections';
 import { Button } from '@/components/ui/button';
 import { ChartContainer } from '@/components/ui/chart';
@@ -49,20 +49,19 @@ interface Column {
   over: boolean;
   segments: Segment[];
 }
-const PENDING = 'Planifié';
+// Still to come: apart from what already happened, under a line in the legend
+const PENDING = 'Reste prévu';
 const INCOME_COLOR = 'var(--color-emerald-600)';
 // Darker than the income's green, apart from the pale pending part
 const EXTRA_INCOME_COLOR = '#065f46';
 const SPENDING_COLOR = 'var(--destructive)';
 const OVERRUN_COLOR = '#7f1d1d';
 const pending = (color: string) => withAlpha(color, 0.25);
-// Income past its forecast: a darker shade of its color, apart from the pale
-// pending part
-const extraColor = (color: string) => (/^#[0-9a-f]{6}$/i.test(color) ? tint(color, -0.4) : color);
+const extraColor = darker;
 
 const columns = computed<Column[]>(() => {
-  // A selected card: one category, its own forecast; past it, the buffer's
-  // color for spending (what drew on it), a darker shade for income. The
+  // A selected card: one category, its own forecast; past it, a darker shade
+  // of its color (spending or income alike). The
   // buffer itself: what it covered, then what it did not
   if (props.focus) {
     const f = props.focus;
@@ -76,9 +75,9 @@ const columns = computed<Column[]>(() => {
             color: f.color,
           },
           {
-            label: f.buffer ? 'Hors marge' : f.over ? 'Au-delà de la prévision' : 'Extra',
+            label: f.buffer ? 'Hors marge' : f.kind === 'expense' ? 'Au-delà de la prévision' : 'Extra',
             cents: Math.max(0, f.actualCents - f.plannedCents),
-            color: f.buffer ? OVERRUN_COLOR : f.over ? BUFFER_COLOR : extraColor(f.color),
+            color: f.buffer ? OVERRUN_COLOR : extraColor(f.color),
           },
           { label: PENDING, cents: Math.max(0, f.plannedCents - f.actualCents), color: pending(f.color) },
         ],
@@ -93,10 +92,7 @@ const columns = computed<Column[]>(() => {
   const parts = (s: ReturnType<typeof budgetSection>) => ({
     withinCents: s.compared.reduce((sum, r) => sum + Math.max(0, Math.min(r.actualCents, r.plannedCents)), 0),
     pendingCents:
-      s.summary.leftCents +
-      s.uncategorized.reduce((sum, r) => sum + r.plannedCents, 0) +
-      s.summary.bufferCents -
-      s.summary.bufferUsedCents,
+      s.summary.leftCents + s.uncategorized.reduce((sum, r) => sum + r.plannedCents, 0) + s.summary.bufferLeftCents,
   });
   const income = budgetSection(b.income);
   const i = parts(income);
@@ -123,8 +119,9 @@ const columns = computed<Column[]>(() => {
       over: expense.summary.overrunCents > 0,
       segments: [
         { label: 'Prévues', cents: e.withinCents, color: SPENDING_COLOR },
+        { label: 'Au-delà des prévisions', cents: expense.summary.overCents, color: extraColor(SPENDING_COLOR) },
         { label: 'Marge utilisée', cents: expense.summary.bufferUsedCents, color: BUFFER_COLOR },
-        { label: 'Hors marge', cents: expense.summary.overrunCents, color: OVERRUN_COLOR },
+        { label: 'Hors marge', cents: expense.summary.bufferOverCents, color: OVERRUN_COLOR },
         { label: PENDING, cents: e.pendingCents, color: pending('var(--brand-night)') },
       ],
     },
@@ -229,10 +226,17 @@ const barWidth = computed(() =>
             <span class="truncate text-xs text-muted-foreground tabular-nums"
               >sur {{ formatCents(b.plannedCents) }} prévus</span
             >
-            <!-- The legend: each part of its bar, the ones with an amount -->
+            <!-- The legend: each part of its bar, the ones with an amount. What
+                 happened adds up to the amount above; what is still to come,
+                 under a line, brings it to the forecast -->
             <CollapsibleContent>
               <ul class="mt-1 flex flex-col gap-0.5 text-xs">
-                <li v-for="p in b.segments.filter((p) => p.cents > 0)" :key="p.label" class="flex items-center gap-1.5">
+                <li
+                  v-for="p in b.segments.filter((p) => p.cents > 0)"
+                  :key="p.label"
+                  class="flex items-center gap-1.5"
+                  :class="p.label === PENDING && 'mt-1 border-t border-border pt-1'"
+                >
                   <span class="size-2 shrink-0 rounded-full" :style="{ background: p.color }" />
                   <span class="truncate text-muted-foreground">{{ p.label }}</span>
                   <span class="ml-auto tabular-nums">{{ formatCents(p.cents) }}</span>

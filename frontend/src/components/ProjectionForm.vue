@@ -23,6 +23,9 @@ const props = defineProps<{
   categories: Category[];
   // The one to edit, or null to create one
   projection: Projection | null;
+  // A new one's first day ('YYYY-MM-DD', e.g. the calendar's day clicked);
+  // today otherwise
+  date?: string;
 }>();
 const emit = defineEmits<{ saved: []; cancel: []; remove: [] }>();
 
@@ -55,7 +58,9 @@ function reset() {
   amount.value = p ? String(p.amountCents / 100).replace('.', ',') : '';
   recurrence.value = p?.recurrence ?? 'monthly';
   interval.value = String(p?.interval ?? 1);
-  startDate.value = p ? toDateInput(p.startDate) : isoDay(now.getFullYear(), now.getMonth(), now.getDate());
+  startDate.value = p
+    ? toDateInput(p.startDate)
+    : (props.date ?? isoDay(now.getFullYear(), now.getMonth(), now.getDate()));
   category.value = p?.category ?? null;
   hasEnd.value = !!p?.endDate;
   endDate.value = p?.endDate ? toDateInput(p.endDate) : undefined;

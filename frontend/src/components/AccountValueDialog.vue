@@ -5,7 +5,7 @@
 // of the budget. The trigger is the default slot.
 import type { Account } from '@/types';
 import { computed, ref } from 'vue';
-import { api, formatCents, toCents } from '@/api';
+import { api, formatCents, toCents, todayInput } from '@/api';
 import { useAmountsHidden } from '@/composables/useAmountsHidden';
 import { useFinanceData } from '@/composables/useFinanceData';
 import { Button } from '@/components/ui/button';
@@ -39,7 +39,7 @@ const error = ref('');
 function onOpenChange(v: boolean) {
   if (saving.value) return;
   if (v) {
-    date.value = new Date().toISOString().slice(0, 10);
+    date.value = todayInput();
     value.value = '';
     error.value = '';
   }

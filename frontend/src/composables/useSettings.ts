@@ -3,7 +3,7 @@
 import { ref } from 'vue';
 
 // One per section of the dialog's side menu
-export type SettingsSection = 'categories' | 'budget' | 'display' | 'profile';
+export type SettingsSection = 'categories' | 'budget' | 'display' | 'profile' | 'changelog';
 
 const open = ref(false);
 const section = ref<SettingsSection>('categories');

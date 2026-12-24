@@ -41,9 +41,9 @@ router.post('/check-duplicates', async (req, res) => {
 });
 
 // Body: { account, transactions: [{ date, description, amountCents, category?, transferAccount? }], allowDuplicates?, currentBalanceCents? }
-// By default skips transactions already in the account, so importing the same
-// file twice adds nothing. Identical rows (same date, description and amount)
-// are compared by count: a file with two identical coffees adds two,
+// By default skips transactions already in the account (exact matches of
+// lib/duplicates.js), so importing the same file twice adds nothing. Each saved
+// transaction skips one row at most: a file with two identical coffees adds two,
 // re-importing it adds none. `allowDuplicates` inserts every row as given (the
 // user already reviewed the duplicates in the import preview).
 // Rows that are the real version of a transfer side the app created replace
@@ -73,30 +73,23 @@ router.post('/import', async (req, res) => {
   await Account.checkOwned(user, transactions.map((t) => t.transferAccount));
   await Category.checkOwned(user, transactions.map((t) => !t.transferAccount && t.category));
 
-  const key = (t) => `${new Date(t.date).toISOString()}|${t.description}|${t.amountCents}`;
-  const existingCount = new Map();
-  const existing = await Transaction.find(
-    { user, account: account._id, autoCreated: { $ne: true } },
-    'date description amountCents',
-  );
-  for (const t of existing) existingCount.set(key(t), (existingCount.get(key(t)) ?? 0) + 1);
-
-  const toInsert = [];
-  for (const t of transactions) {
-    const doc = {
-      user,
-      account: account._id,
-      date: t.date,
-      description: t.description ?? '',
-      amountCents: t.amountCents,
-      // Chosen in the import preview. A transfer between own accounts has no category.
-      category: t.transferAccount ? null : t.category || null,
-      transferAccount: t.transferAccount || null,
-    };
-    const k = key(doc);
-    if (!allowDuplicates && existingCount.get(k) > 0) existingCount.set(k, existingCount.get(k) - 1);
-    else toInsert.push(doc);
-  }
+  const rows = transactions.map((t) => ({
+    user,
+    account: account._id,
+    date: t.date,
+    description: t.description ?? '',
+    amountCents: t.amountCents,
+    // Chosen in the import preview. A transfer between own accounts has no category.
+    category: t.transferAccount ? null : t.category || null,
+    transferAccount: t.transferAccount || null,
+  }));
+  // Rows already there (the same rule as the import preview's)
+  const already = allowDuplicates
+    ? new Set()
+    : new Set(
+        (await checkDuplicates(user, account._id, rows)).filter((m) => m.kind === 'exact').map((m) => m.index),
+      );
+  const toInsert = rows.filter((_, i) => !already.has(i));
 
   const { rest, replaced } = await replaceAutoCreated(user, account._id, toInsert);
   const inserted = await Transaction.insertMany(rest);

@@ -2,7 +2,7 @@
 import type { Account, Category } from '@/types';
 import { computed, ref } from 'vue';
 import { Plus } from '@lucide/vue';
-import { api, signedCents, toCents } from '@/api';
+import { api, signedCents, toCents, todayInput } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,7 +20,8 @@ const mode = ref<'transaction' | 'transfer'>('transaction');
 const account = ref(props.accounts[0]._id);
 const toAccount = ref(props.accounts[1]?._id ?? '');
 const category = ref<string | null>(null);
-const date = ref(new Date().toISOString().slice(0, 10));
+// The user's day: in UTC, an evening entry would land on tomorrow
+const date = ref(todayInput());
 const description = ref('');
 const amount = ref('');
 

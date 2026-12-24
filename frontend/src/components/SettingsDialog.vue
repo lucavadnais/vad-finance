@@ -1,17 +1,18 @@
 <script setup lang="ts">
 // "Paramètres": a large dialog with a side menu, one section per subject
-// (categories and groups, budget, display, profile). On a phone, like a phone's settings: full screen, the list of the
+// (categories and groups, budget, display, profile, what's new). On a phone, like a phone's settings: full screen, the list of the
 // sections first, each one opening over it with a way back to the list.
 import type { Component } from 'vue';
 import type { SettingsSection } from '@/composables/useSettings';
 import { ref, watch } from 'vue';
-import { ChartLine, ChevronLeft, ChevronRight, CircleUser, PiggyBank, Tags } from '@lucide/vue';
+import { ChartLine, ChevronLeft, ChevronRight, CircleFadingArrowUp, CircleUser, PiggyBank, Tags } from '@lucide/vue';
 import { useFinanceData } from '@/composables/useFinanceData';
 import { useSettings } from '@/composables/useSettings';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import BudgetSettings from './BudgetSettings.vue';
+import ChangelogSettings from './ChangelogSettings.vue';
 import CategoryManager from './CategoryManager.vue';
 import DisplaySettings from './DisplaySettings.vue';
 import ProfileSettings from './ProfileSettings.vue';
@@ -30,11 +31,16 @@ function pick(key: SettingsSection) {
 }
 const { categories, categoryGroups, refresh } = useFinanceData();
 
-const SECTIONS: { key: SettingsSection; label: string; icon: Component }[] = [
-  { key: 'categories', label: 'Catégories et groupes', icon: Tags },
-  { key: 'budget', label: 'Budget', icon: PiggyBank },
-  { key: 'display', label: 'Affichage', icon: ChartLine },
-  { key: 'profile', label: 'Profil', icon: CircleUser },
+type Section = { key: SettingsSection; label: string; icon: Component };
+// The settings, then apart at the bottom what is about the app itself
+const GROUPS: Section[][] = [
+  [
+    { key: 'categories', label: 'Catégories et groupes', icon: Tags },
+    { key: 'budget', label: 'Budget', icon: PiggyBank },
+    { key: 'display', label: 'Affichage', icon: ChartLine },
+    { key: 'profile', label: 'Profil', icon: CircleUser },
+  ],
+  [{ key: 'changelog', label: 'Notes de version', icon: CircleFadingArrowUp }],
 ];
 
 // Errors show inside the dialog: the page's banner is hidden behind it
@@ -57,10 +63,14 @@ watch([open, section], () => (error.value = ''));
       >
         <DialogTitle class="px-2 pb-2 text-lg max-md:text-2xl">Paramètres</DialogTitle>
         <DialogDescription class="sr-only">Réglages de l'application, par section.</DialogDescription>
-        <!-- Computer: the side menu -->
-        <div class="flex flex-col gap-1 max-md:hidden">
+        <!-- Computer: the side menu, the last group pushed to its bottom past a line -->
+        <div
+          v-for="(group, g) in GROUPS"
+          :key="g"
+          :class="cn('flex flex-col gap-1 max-md:hidden', g > 0 && 'mt-auto border-t pt-2')"
+        >
           <button
-            v-for="s in SECTIONS"
+            v-for="s in group"
             :key="s.key"
             type="button"
             :aria-current="section === s.key ? 'page' : undefined"
@@ -76,10 +86,15 @@ watch([open, section], () => (error.value = ''));
             {{ s.label }}
           </button>
         </div>
-        <!-- Phone: one row per section, its icon on a tile, an arrow to open it -->
-        <div class="flex flex-col divide-y overflow-hidden rounded-xl border bg-card md:hidden">
+        <!-- Phone: one row per section, its icon on a tile, an arrow to open it;
+             a card per group -->
+        <div
+          v-for="(group, g) in GROUPS"
+          :key="`phone-${g}`"
+          class="flex flex-col divide-y overflow-hidden rounded-xl border bg-card md:hidden"
+        >
           <button
-            v-for="s in SECTIONS"
+            v-for="s in group"
             :key="s.key"
             type="button"
             class="flex items-center gap-3 px-4 py-3 text-left outline-none active:bg-muted focus-visible:bg-muted"
@@ -119,6 +134,7 @@ watch([open, section], () => (error.value = ''));
         <BudgetSettings v-else-if="section === 'budget'" @error="error = $event" />
         <DisplaySettings v-else-if="section === 'display'" @error="error = $event" />
         <ProfileSettings v-else-if="section === 'profile'" @error="error = $event" />
+        <ChangelogSettings v-else-if="section === 'changelog'" />
       </div>
     </DialogContent>
   </Dialog>

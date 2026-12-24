@@ -7,7 +7,14 @@ import Transaction from '../models/Transaction.js';
 export const DUPLICATE_MAX_DAYS = 3;
 const DAY_MS = 86_400_000;
 
-const normalize = (description = '') => description.trim().replace(/\s+/g, ' ').toLowerCase();
+// Case, accents and spacing ignored: "Café  " and "cafe" are the same label
+const normalize = (description = '') =>
+  description
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
 const daysBetween = (a, b) => Math.abs(new Date(a) - new Date(b)) / DAY_MS;
 
 // 'exact' = same day and description (surely the same), 'possible' otherwise
@@ -16,40 +23,65 @@ function matchKind(candidate, existing) {
   return sameDay && normalize(candidate.description) === normalize(existing.description) ? 'exact' : 'possible';
 }
 
+const accountOf = (t) => String(t.account?._id ?? t.account);
+
+// The one rule for "may be the same transaction", shared by the import check and
+// the duplicates dialog: pairs of an `a` and a `b` in the same account with the
+// same amount, DUPLICATE_MAX_DAYS apart at most. Exact matches come first, then
+// the closest dates, and each transaction is in one pair at most: a statement
+// with two identical coffees against one saved coffee pairs only one of them.
+// Without `bs`, pairs within `as` itself. `ignored(a, b)` leaves a pair out.
+function matchPairs(as, bs = null, ignored = () => false) {
+  const others = bs ?? as;
+  const bucket = (t) => `${accountOf(t)}|${t.amountCents}`;
+  const byBucket = new Map();
+  others.forEach((t, j) => {
+    if (!byBucket.has(bucket(t))) byBucket.set(bucket(t), []);
+    byBucket.get(bucket(t)).push(j);
+  });
+
+  const pairs = [];
+  as.forEach((a, i) => {
+    for (const j of byBucket.get(bucket(a)) ?? []) {
+      if (!bs && j <= i) continue; // each pair once, never a transaction with itself
+      const b = others[j];
+      const days = daysBetween(a.date, b.date);
+      if (days > DUPLICATE_MAX_DAYS || ignored(a, b)) continue;
+      pairs.push({ a, b, kind: matchKind(a, b), days });
+    }
+  });
+  pairs.sort((x, y) => (x.kind === y.kind ? x.days - y.days : x.kind === 'exact' ? -1 : 1));
+
+  // On the objects themselves: rows not saved yet have no id
+  const used = new Set();
+  return pairs.filter(({ a, b }) => {
+    if (used.has(a) || used.has(b)) return false;
+    used.add(a);
+    used.add(b);
+    return true;
+  });
+}
+
 // For each candidate (not saved yet) the existing transaction of `accountId` it
-// may duplicate. Each existing transaction matches at most one candidate, exact
-// matches first, so a statement with two identical coffees against one saved
-// coffee flags only one of them.
+// may duplicate: [{ index, kind, match }], by index.
 export async function checkDuplicates(user, accountId, candidates) {
   // A side the app created is replaced by its real row on import, not duplicated
   const existing = await Transaction.find(
     { user, account: accountId, autoCreated: { $ne: true } },
-    'date description amountCents',
+    'account date description amountCents',
   ).lean();
-
-  const pairs = [];
-  candidates.forEach((c, index) => {
-    for (const e of existing) {
-      if (e.amountCents !== c.amountCents) continue;
-      const days = daysBetween(c.date, e.date);
-      if (days > DUPLICATE_MAX_DAYS) continue;
-      pairs.push({ index, existing: e, kind: matchKind(c, e), days });
-    }
-  });
-  pairs.sort((a, b) => (a.kind === b.kind ? a.days - b.days : a.kind === 'exact' ? -1 : 1));
-
-  const used = new Set();
-  const byIndex = new Map();
-  for (const p of pairs) {
-    if (byIndex.has(p.index) || used.has(String(p.existing._id))) continue;
-    used.add(String(p.existing._id));
-    byIndex.set(p.index, { index: p.index, kind: p.kind, match: p.existing });
-  }
-  return [...byIndex.values()].sort((a, b) => a.index - b.index);
+  const rows = candidates.map((c, index) => ({ ...c, account: accountId, index }));
+  return matchPairs(rows, existing)
+    .map(({ a, b, kind }) => ({
+      index: a.index,
+      kind,
+      match: { _id: b._id, date: b.date, description: b.description, amountCents: b.amountCents },
+    }))
+    .sort((x, y) => x.index - y.index);
 }
 
 // Pairs of the user's saved transactions that may be the same one. Pairs the
-// user marked as "not a duplicate" are skipped, and each transaction appears once.
+// user marked as "not a duplicate" are skipped.
 export async function findDuplicatePairs(user) {
   const all = await Transaction.find(
     { user },
@@ -57,39 +89,15 @@ export async function findDuplicatePairs(user) {
   )
     .populate({ path: 'account', select: 'name', match: { user } })
     .populate({ path: 'transferAccount', select: 'name', match: { user } })
-    .sort({ date: 1 })
+    .sort({ date: 1, _id: 1 })
     .lean();
 
-  const byKey = new Map(); // account|amount -> transactions, by date
-  for (const t of all) {
-    const key = `${t.account?._id}|${t.amountCents}`;
-    if (!byKey.has(key)) byKey.set(key, []);
-    byKey.get(key).push(t);
-  }
-
-  const pairs = [];
-  for (const list of byKey.values()) {
-    for (let i = 0; i < list.length; i++) {
-      for (let j = i + 1; j < list.length; j++) {
-        const [a, b] = [list[i], list[j]];
-        const days = daysBetween(a.date, b.date);
-        if (days > DUPLICATE_MAX_DAYS) break; // sorted by date
-        const ignored = (a.duplicateIgnored ?? []).some((id) => String(id) === String(b._id));
-        if (!ignored) pairs.push({ a, b, kind: matchKind(a, b), days: Math.round(days) });
-      }
-    }
-  }
-
-  pairs.sort((x, y) => (x.kind === y.kind ? x.days - y.days : x.kind === 'exact' ? -1 : 1));
-  const used = new Set();
-  return pairs
-    .filter((p) => {
-      const ids = [String(p.a._id), String(p.b._id)];
-      if (ids.some((id) => used.has(id))) return false;
-      ids.forEach((id) => used.add(id));
-      return true;
-    })
-    .map(({ a, b, kind, days }) => ({ a: strip(a), b: strip(b), kind, days }));
+  const ignored = (a, b) => (a.duplicateIgnored ?? []).some((id) => String(id) === String(b._id));
+  return matchPairs(all, null, ignored).map(({ a, b, kind, days }) => {
+    // Older one first, as before
+    const [x, y] = new Date(a.date) <= new Date(b.date) ? [a, b] : [b, a];
+    return { a: strip(x), b: strip(y), kind, days: Math.round(days) };
+  });
 }
 
 const strip = ({ duplicateIgnored, ...t }) => t;

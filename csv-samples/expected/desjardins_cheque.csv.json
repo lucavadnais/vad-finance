@@ -1,0 +1,20 @@
+{
+  "transactions": [
+    {
+      "date": "2026-12-11",
+      "description": "Achat /STORE",
+      "amountCents": -1187
+    },
+    {
+      "date": "2026-12-12",
+      "description": "Paie /EMPLOYER",
+      "amountCents": 150000
+    },
+    {
+      "date": "2026-12-13",
+      "description": "Virement",
+      "amountCents": 10000
+    }
+  ],
+  "errors": []
+}

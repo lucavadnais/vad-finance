@@ -1,0 +1,155 @@
+{
+  "transactions": [
+    {
+      "date": "2026-01-25",
+      "description": "Paiement recu merci!",
+      "amountCents": 10055,
+      "bankCategory": "Paiement carte de credit"
+    },
+    {
+      "date": "2026-01-23",
+      "description": "Animalerie",
+      "amountCents": -3025,
+      "bankCategory": "Animaux"
+    },
+    {
+      "date": "2026-01-23",
+      "description": "Meubles",
+      "amountCents": -1550,
+      "bankCategory": "Ameublement"
+    },
+    {
+      "date": "2026-01-21",
+      "description": "Boutique",
+      "amountCents": 4015,
+      "bankCategory": "Magasinage"
+    },
+    {
+      "date": "2026-01-21",
+      "description": "Boutique",
+      "amountCents": 4015,
+      "bankCategory": "Magasinage"
+    },
+    {
+      "date": "2026-01-19",
+      "description": "Epicerie",
+      "amountCents": -6035,
+      "bankCategory": "Epicerie"
+    },
+    {
+      "date": "2026-01-18",
+      "description": "Pharmacie Exemple",
+      "amountCents": -2575,
+      "bankCategory": "Pharmacie"
+    },
+    {
+      "date": "2026-01-17",
+      "description": "Station-Service",
+      "amountCents": -545,
+      "bankCategory": "Carburant et essence"
+    },
+    {
+      "date": "2026-01-14",
+      "description": "Magasin",
+      "amountCents": -2065,
+      "bankCategory": "Magasinage"
+    },
+    {
+      "date": "2026-01-12",
+      "description": "Marche",
+      "amountCents": -3585,
+      "bankCategory": "Epicerie"
+    },
+    {
+      "date": "2026-01-11",
+      "description": "Essence",
+      "amountCents": -5020,
+      "bankCategory": "Carburant et essence"
+    },
+    {
+      "date": "2026-01-11",
+      "description": "Pharmacie",
+      "amountCents": -1215,
+      "bankCategory": "Pharmacie"
+    },
+    {
+      "date": "2026-01-11",
+      "description": "Marche",
+      "amountCents": -2245,
+      "bankCategory": "Epicerie"
+    },
+    {
+      "date": "2026-01-11",
+      "description": "Centre",
+      "amountCents": -8050,
+      "bankCategory": "Magasinage"
+    },
+    {
+      "date": "2026-01-11",
+      "description": "Resto's",
+      "amountCents": -1835,
+      "bankCategory": "Restauration rapide"
+    },
+    {
+      "date": "2026-01-11",
+      "description": "Vetements",
+      "amountCents": -12025,
+      "bankCategory": "Vetements"
+    },
+    {
+      "date": "2026-01-09",
+      "description": "Bazar",
+      "amountCents": -455,
+      "bankCategory": "Magasinage"
+    },
+    {
+      "date": "2026-01-06",
+      "description": "Epicerie",
+      "amountCents": -7515,
+      "bankCategory": "Epicerie"
+    },
+    {
+      "date": "2026-01-06",
+      "description": "Paiement recu merci!",
+      "amountCents": 25095,
+      "bankCategory": "Paiement carte de credit"
+    },
+    {
+      "date": "2026-01-03",
+      "description": "Une Activite De Loisir City",
+      "amountCents": -1250,
+      "bankCategory": "Divertissement"
+    },
+    {
+      "date": "2026-01-03",
+      "description": "Restaurant Exemple City",
+      "amountCents": -4265,
+      "bankCategory": "Restaurants"
+    },
+    {
+      "date": "2026-01-01",
+      "description": "Pharmacie",
+      "amountCents": -1685,
+      "bankCategory": "Pharmacie"
+    },
+    {
+      "date": "2026-01-01",
+      "description": "Boulangerie Du Coin",
+      "amountCents": -625,
+      "bankCategory": "Nourriture et boisson"
+    },
+    {
+      "date": "2025-12-30",
+      "description": "Gym",
+      "amountCents": -3045,
+      "bankCategory": "Salle d'entrainement"
+    },
+    {
+      "date": "2025-12-29",
+      "description": "Epicerie",
+      "amountCents": -6595,
+      "bankCategory": "Epicerie"
+    }
+  ],
+  "errors": []
+}

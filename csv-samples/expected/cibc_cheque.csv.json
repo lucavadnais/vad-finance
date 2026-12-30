@@ -1,0 +1,25 @@
+{
+  "transactions": [
+    {
+      "date": "2026-12-15",
+      "description": "Employer PAY 000000000001",
+      "amountCents": 150000
+    },
+    {
+      "date": "2026-12-14",
+      "description": "Store, City",
+      "amountCents": -4567
+    },
+    {
+      "date": "2026-12-12",
+      "description": "Transfer 000000000002",
+      "amountCents": -20000
+    },
+    {
+      "date": "2026-12-10",
+      "description": "Refund",
+      "amountCents": 1230
+    }
+  ],
+  "errors": []
+}

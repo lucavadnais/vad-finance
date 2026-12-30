@@ -1,24 +1,30 @@
-// Parses a bank CSV export, in one of these formats:
+// Parses a bank CSV export. What matters is the layout of the file, not the bank:
 //
-// - No header row (CIBC):
+// - Simple, no header row:
 //     date,description,withdrawal,deposit
-//     2026-08-03,Internet Banking INTERNET DEPOSIT 000000115535,,299.25
-// - With a header row naming the columns (BNC), in any order; "Solde" is ignored:
+//     2026-01-15,Store,12.50,
+// - With a header row naming the columns, in any order; unknown ones are ignored:
 //     Date,Description,Categorie,Debit,Credit,Solde
-//     2026-09-25,Explorai Inc,Revenus,0,982.24,19054.55
-//   Separated by commas or semicolons; amounts as "982.24" or "982,24".
-// - No header row, date in the 4th column (Desjardins). An account (EOP, ES…)
-//   has its type in the 3rd column, withdrawal and deposit in the 8th and 9th:
-//     Caisse,0152765,EOP,2026/09/11,00012,Achat /STARBUCKS,"",11.87,"",…,843.53,""
-//   A credit card leaves the 2nd and 3rd empty, purchase and payment in the 12th and 13th:
-//     Boni Visa **** 0123,"","",2026/09/04,00003,IGA TELLIER,"","","","","",61.10,""
+//     2026-01-15,Employer,Income,0,1000.00,2500.00
+// - Detailed, no header row, date in the 4th column. With an account type in the
+//   3rd column, withdrawal and deposit are in the 8th and 9th:
+//     Branch,0000000,TYPE,2026/01/15,00001,Store,"",12.50,"",…,1000.00,""
+//   With the 3rd column empty (credit card), they are in the 12th and 13th:
+//     Card **** 0000,"","",2026/01/15,00001,Store,"","","","","",12.50,""
+//
+// In all of them: separated by commas or semicolons, dates as 2026-01-15 or
+// 2026/01/15, amounts as "982.24" or "982,24".
 //
 // Returns transactions in the same shape as the Transaction model
 // (negative amountCents = expense) plus the lines that could not be read.
 // With a header, each transaction also carries the bank's category name.
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const DESJARDINS_DATE_RE = /^\d{4}\/\d{2}\/\d{2}$/;
+const DATE_RE = /^\d{4}([/-])\d{2}\1\d{2}$/;
+
+// Column positions of the layouts without a header row
+const SIMPLE = { date: 0, description: 1, withdrawal: 2, deposit: 3 };
+const DETAILED_ACCOUNT = { date: 3, description: 5, withdrawal: 7, deposit: 8 };
+const DETAILED_CARD = { date: 3, description: 5, withdrawal: 11, deposit: 12 };
 
 // Header names (lowercase, no accents) of each column we read
 const COLUMNS = {
@@ -48,13 +54,13 @@ export function parseTransactionsCsv(text) {
   const separator = lines[first].includes(';') ? ';' : ',';
   const split = (line) => splitCsvLine(line, separator).map((f) => f.trim());
 
-  // Column positions: from the header when there is one, else the CIBC order
-  let columns = { date: 0, description: 1, withdrawal: 2, deposit: 3 };
+  // Column positions: from the header when there is one, else a known layout
+  let columns = SIMPLE;
   let start = 0;
-  let desjardins = false;
+  let detailed = false;
   const header = split(lines[first]).map(normalize);
-  if (DESJARDINS_DATE_RE.test(header[3] ?? '')) {
-    desjardins = true;
+  if (DATE_RE.test(header[3] ?? '')) {
+    detailed = true;
   } else if (header.includes('date')) {
     columns = {};
     for (const [key, names] of Object.entries(COLUMNS)) {
@@ -80,18 +86,13 @@ export function parseTransactionsCsv(text) {
 
     try {
       const fields = split(line);
-      // Desjardins, per line: account type filled (EOP, ES…) means an account,
-      // empty means a credit card
-      if (desjardins) {
-        columns = fields[2]
-          ? { date: 3, description: 5, withdrawal: 7, deposit: 8 }
-          : { date: 3, description: 5, withdrawal: 11, deposit: 12 };
-      }
+      // Account or credit card: decided per line, a file can hold both
+      if (detailed) columns = fields[2] ? DETAILED_ACCOUNT : DETAILED_CARD;
       const field = (key) => (columns[key] === undefined ? '' : (fields[columns[key]] ?? ''));
 
-      const date = desjardins ? field('date').replaceAll('/', '-') : field('date');
+      const date = field('date').replaceAll('/', '-');
       if (!DATE_RE.test(date) || Number.isNaN(Date.parse(date))) {
-        throw new Error(`date invalide « ${date} »`);
+        throw new Error(`date invalide « ${field('date')} »`);
       }
 
       const withdrawalCents = parseAmountCents(field('withdrawal'));
@@ -100,11 +101,11 @@ export function parseTransactionsCsv(text) {
         throw new Error('aucun montant');
       }
       const amountCents = (depositCents ?? 0) - (withdrawalCents ?? 0);
-      // BNC lists fees waived as 0 debit and 0 credit: skipped, not an error
+      // Some statements list waived fees as 0 debit and 0 credit: skipped, not an error
       if (amountCents === 0) return;
 
-      // Desjardins pads card descriptions with runs of spaces ("IGA 677     MONTREAL")
-      const description = desjardins ? field('description').replace(/\s+/g, ' ') : field('description');
+      // Some statements pad descriptions with runs of spaces ("STORE 123     CITY")
+      const description = field('description').replace(/\s+/g, ' ');
       const transaction = { date, description, amountCents };
       if (columns.category !== undefined) transaction.bankCategory = field('category');
       transactions.push(transaction);

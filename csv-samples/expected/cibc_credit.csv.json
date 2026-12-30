@@ -1,0 +1,20 @@
+{
+  "transactions": [
+    {
+      "date": "2026-12-15",
+      "description": "STORE 123 CITY, QC",
+      "amountCents": -2345
+    },
+    {
+      "date": "2026-12-13",
+      "description": "RESTAURANT CITY",
+      "amountCents": -6110
+    },
+    {
+      "date": "2026-12-10",
+      "description": "PAYMENT THANK YOU",
+      "amountCents": 30000
+    }
+  ],
+  "errors": []
+}

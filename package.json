@@ -3,14 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "setup": "npm install --no-audit --no-fund && npm install --prefix backend --no-audit --no-fund && npm install --prefix frontend --no-audit --no-fund",
+    "setup": "npm install --no-audit --no-fund && npm install --prefix backend --no-audit --no-fund && npm install --prefix frontend --no-audit --no-fund && npm run hooks",
+    "hooks": "git config core.hooksPath .githooks || echo Hooks git non installes",
     "dev": "concurrently -n backend,frontend -c blue,magenta \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
     "build": "npm run build --prefix frontend",
     "start": "npm start --prefix backend",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:csv": "node backend/scripts/checkCsvSamples.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

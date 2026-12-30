@@ -78,6 +78,8 @@ Dans le terminal du conteneur (`docker compose exec app bash` hors VS Code) :
 mongosh mongodb://mongo:27017/finance      # shell MongoDB
 cd frontend && npx shadcn-vue@latest add card  # ajouter un composant shadcn-vue
 cd frontend && npm run typecheck             # vérifier les types (aussi lancé par npm run build)
+npm run test:csv                             # vérifier la lecture des relevés placés dans csv-samples/ (anonymisés, versionnés) et csv-samples/prive/ (vrais relevés, ignorés par git)
+npm run hooks                                # lancer cette vérification avant chaque commit qui touche la lecture (inclus dans npm run setup)
 cd backend && npm install <paquet>         # ajouter une dépendance
 ```
 

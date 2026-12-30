@@ -12,6 +12,10 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-30',
+    changes: [{ kind: 'fixed', text: "Correction d'un problème lié à l'importation des relevés Desjardins." }],
+  },
+  {
     date: '2026-12-24',
     changes: [
       {

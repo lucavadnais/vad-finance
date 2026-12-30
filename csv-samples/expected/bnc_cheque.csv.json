@@ -1,0 +1,89 @@
+{
+  "transactions": [
+    {
+      "date": "2026-01-22",
+      "description": "Remise offre promo",
+      "amountCents": 10000,
+      "bankCategory": "Prime"
+    },
+    {
+      "date": "2026-01-18",
+      "description": "Employer Inc",
+      "amountCents": 150030,
+      "bankCategory": "Revenus"
+    },
+    {
+      "date": "2026-01-17",
+      "description": "Remise offre promo",
+      "amountCents": 10000,
+      "bankCategory": "Prime"
+    },
+    {
+      "date": "2026-01-14",
+      "description": "Virement INTERAC",
+      "amountCents": 2000,
+      "bankCategory": "Transfert"
+    },
+    {
+      "date": "2026-01-07",
+      "description": "Paiement carte",
+      "amountCents": -25095,
+      "bankCategory": "Paiement carte de credit"
+    },
+    {
+      "date": "2026-01-04",
+      "description": "Employer Inc",
+      "amountCents": 160061,
+      "bankCategory": "Revenus"
+    },
+    {
+      "date": "2026-01-02",
+      "description": "Virement INTERAC",
+      "amountCents": 30000,
+      "bankCategory": "Transfert"
+    },
+    {
+      "date": "2026-01-01",
+      "description": "Virement INTERAC",
+      "amountCents": 30000,
+      "bankCategory": "Transfert"
+    },
+    {
+      "date": "2026-01-01",
+      "description": "Acompte en capital",
+      "amountCents": -10000,
+      "bankCategory": "Hypotheque et loyer"
+    },
+    {
+      "date": "2026-01-01",
+      "description": "Versement pret",
+      "amountCents": -100052,
+      "bankCategory": "Hypotheque et loyer"
+    },
+    {
+      "date": "2025-12-31",
+      "description": "Virement INTERAC",
+      "amountCents": 40000,
+      "bankCategory": "Transfert"
+    },
+    {
+      "date": "2025-12-31",
+      "description": "Utility Company",
+      "amountCents": -7539,
+      "bankCategory": "Factures et services"
+    },
+    {
+      "date": "2025-12-27",
+      "description": "Paiement carte",
+      "amountCents": -22595,
+      "bankCategory": "Paiement carte de credit"
+    },
+    {
+      "date": "2025-12-24",
+      "description": "Virement INTERAC",
+      "amountCents": 4000,
+      "bankCategory": "Transfert"
+    }
+  ],
+  "errors": []
+}

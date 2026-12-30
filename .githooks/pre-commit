@@ -1,0 +1,29 @@
+#!/bin/sh
+# Checks that the statements of csv-samples/ are still read the same way, when
+# the commit touches how they are read or the samples. Installed by
+# `npm run setup` (or `npm run hooks`); skipped once with `git commit --no-verify`.
+
+paths="backend/src/lib/parseTransactionsCsv.js backend/scripts/checkCsvSamples.js csv-samples"
+
+git diff --cached --quiet -- $paths && exit 0
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "✗ Node est introuvable : relevés non vérifiés. Commitez depuis le conteneur, ou avec --no-verify."
+  exit 1
+fi
+
+node backend/scripts/checkCsvSamples.js
+result=$?
+
+# The check reads the files on disk, not the staged ones. Listed after it, to
+# include the results it has just saved for new samples.
+unstaged=$(git diff --name-only -- $paths; git ls-files --others --exclude-standard -- $paths)
+if [ -n "$unstaged" ]; then
+  echo "⚠ Modifications absentes du commit (git add oublié ?), mais prises en compte par le test :"
+  echo "$unstaged" | sed 's/^/    /'
+fi
+
+if [ $result -ne 0 ]; then
+  echo "Commit annulé."
+  exit 1
+fi

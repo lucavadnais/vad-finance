@@ -8,6 +8,7 @@ import { computed, ref } from 'vue';
 import { ArrowLeft, ArrowRight, Ellipsis, Link2, Pencil, Trash2 } from '@lucide/vue';
 import { createReusableTemplate } from '@vueuse/core';
 import { api, formatCents, formatDate } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { TableCell, TableRow } from '@/components/ui/table';
@@ -38,6 +39,7 @@ const actions: SheetAction[] = [
 async function remove(withPeer: boolean) {
   try {
     await api.deleteTransaction(props.transaction._id, withPeer);
+    notifySuccess(withPeer ? 'Transfert supprimé des deux comptes.' : 'Transaction supprimée.');
     emit('changed');
   } catch (err) {
     emit('error', (err as Error).message);

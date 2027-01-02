@@ -169,6 +169,79 @@
   --popover-foreground: #ffffff;
 }
 
+/* Toasts (lib/toast.ts) in the app's own look, under a phone's status bar */
+:root {
+  --toastify-font-family: var(--font-sans);
+  --toastify-color-light: var(--card);
+  --toastify-text-color-light: var(--card-foreground);
+  --toastify-toast-width: 24rem;
+}
+.Toastify__toast {
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.4);
+  box-shadow: var(--shadow-lg);
+  font-size: 0.875rem;
+  font-weight: 500;
+  /* A modal dialog turns the pointer off on the rest of the page */
+  pointer-events: auto;
+}
+/* The time left: an outline around the icon, running out. It stops when the
+   library pauses its own (hidden) bar: pointer over the toast, window left */
+.toast-outline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-dasharray: 1;
+  animation: toast-outline linear both;
+}
+.Toastify__toast:has(.Toastify__progress-bar[style*='paused']) .toast-outline {
+  animation-play-state: paused;
+}
+@keyframes toast-outline {
+  to {
+    stroke-dashoffset: 1;
+  }
+}
+.Toastify__toast-icon {
+  width: auto;
+  margin-inline-end: 1rem;
+}
+.Toastify__toast-container--top-center {
+  top: calc(1rem + env(safe-area-inset-top));
+  --toast-from: -1rem;
+}
+/* Phone: the screen's width, less a small margin on each side */
+@media (max-width: 480px) {
+  .Toastify__toast-container.Toastify__toast-container--top-center {
+    left: 0.5rem;
+    width: calc(100vw - 1rem);
+    transform: none;
+  }
+  .Toastify__toast {
+    margin-bottom: 0.5rem;
+    border-radius: calc(var(--radius) * 1.4);
+  }
+}
+/* Transform and opacity only: the browser then runs them apart from the page's
+   own work, so they stay smooth while it is busy */
+.Toastify__toast.toast-enter {
+  animation: toast-in 400ms cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+.Toastify__toast.toast-exit {
+  animation: toast-in 250ms ease-in reverse both;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--toast-from, 1rem), 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .Toastify__toast {
+    --toast-from: 0px;
+  }
+}
+
 /* Chart series: categorical slots in their validated order (light / dark
    stepped separately), plus neutrals for "Autres" and "Sans catégorie" */
 :root {

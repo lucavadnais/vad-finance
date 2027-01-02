@@ -4,6 +4,7 @@
 import type { Category, CategoryKind, Projection, ProjectionInput, Recurrence } from '@/types';
 import { computed, ref, watch } from 'vue';
 import { api, toCents, toDateInput } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { PROJECTION_KINDS, RECURRENCES } from '@/lib/labels';
 import { Trash2 } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
@@ -115,6 +116,7 @@ async function submit() {
   try {
     if (props.projection) await api.updateProjection(props.projection._id, body);
     else await api.createProjection(body);
+    notifySuccess(props.projection ? 'Prévision modifiée.' : 'Prévision ajoutée.');
     emit('saved');
   } catch (err) {
     error.value = (err as Error).message;

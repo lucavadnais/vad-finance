@@ -18,8 +18,9 @@ defineProps<{ accounts: Account[]; categories: Category[] }>();
 // `imported` after a CSV import, `created` after a manual entry
 const emit = defineEmits<{ imported: []; created: []; error: [message: string] }>();
 
-const { loading, fileName, result, dialogOpen, message, error, handleFile, onInputChange, reset, onDone } =
-  useCsvImport(() => emit('imported'));
+const { loading, fileName, result, dialogOpen, handleFile, onInputChange, reset, onDone } = useCsvImport(() =>
+  emit('imported'),
+);
 
 const input = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);
@@ -59,9 +60,6 @@ function onDrop(e: DragEvent) {
         </p>
         <input ref="input" type="file" accept=".csv,text/csv" hidden @change="onInputChange" />
       </div>
-
-      <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
-      <p v-if="message" class="text-sm text-emerald-600">{{ message }}</p>
 
       <!-- Nothing to import: explain why in the card, there is no popup -->
       <template v-if="result && result.transactions.length === 0">

@@ -6,6 +6,7 @@ import type { Category, CategoryGroup, CategoryKind } from '@/types';
 import { computed, ref, watch } from 'vue';
 import { Plus } from '@lucide/vue';
 import { api } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { shadeScale } from '@/lib/colors';
 import { CATEGORY_KINDS } from '@/lib/labels';
 import { Button } from '@/components/ui/button';
@@ -118,6 +119,7 @@ async function save() {
     const created = props.category ? null : await api.createCategory(fields);
     if (props.category) await api.updateCategory(props.category._id, fields);
     open.value = false;
+    notifySuccess(created ? 'Catégorie ajoutée.' : 'Catégorie modifiée.');
     emit('saved');
     if (created) emit('created', created);
   } catch (err) {

@@ -26,6 +26,7 @@ import type {
 import { computed, ref, watch } from 'vue';
 import { Landmark, PiggyBank, Plus, X } from '@lucide/vue';
 import { api, centsInput, formatDate, noMinus, toCents, toDateInput, todayInput } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { extraPlan, paceLabel, usualPace } from '@/lib/debts';
 import { Button } from '@/components/ui/button';
 import {
@@ -278,6 +279,9 @@ async function submit() {
     if (props.goal) await api.updateSavingsGoal(props.goal._id, body());
     else await api.createSavingsGoal(body());
     open.value = false;
+    const debt = kind.value === 'debt';
+    if (props.goal) notifySuccess(debt ? 'Dette modifiée.' : 'Objectif modifié.');
+    else notifySuccess(debt ? 'Dette ajoutée.' : 'Objectif ajouté.');
     emit('saved');
   } catch (err) {
     error.value = (err as Error).message;

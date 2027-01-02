@@ -8,6 +8,7 @@ import type { Account, Category, CategoryGroup, SavingsGoal, Transaction } from 
 import { computed, ref } from 'vue';
 import { Plus, Target, TriangleAlert } from '@lucide/vue';
 import { api, formatCents, formatCentsShort, todayInput } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { useFinanceData } from '@/composables/useFinanceData';
 import {
   essentialMonthly,
@@ -154,12 +155,15 @@ async function applyRebalance() {
     if (r.status === 'fulfilled') putGoal(r.value);
     else emit('error', (r.reason as Error).message);
   }
+  // Not when some failed: their error says it
+  if (results.every((r) => r.status === 'fulfilled')) notifySuccess('Objectifs rééquilibrés.');
   rebalancing.value = false;
 }
 
 async function remove(goal: SavingsGoal) {
   try {
     await api.deleteSavingsGoal(goal._id);
+    notifySuccess(goal.kind === 'debt' ? 'Dette supprimée.' : 'Objectif supprimé.');
     emit('changed');
   } catch (err) {
     emit('error', (err as Error).message);

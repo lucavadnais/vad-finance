@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { Account, Category } from '@/types';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Plus } from '@lucide/vue';
 import { api, signedCents, toCents, todayInput } from '@/api';
+import { useSelectedAccount } from '@/composables/useSelectedAccount';
+import { notifySuccess } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,8 +19,21 @@ const emit = defineEmits<{ created: []; error: [message: string] }>();
 // 'transaction' = one account; 'transfer' = money moved between two own accounts
 const mode = ref<'transaction' | 'transfer'>('transaction');
 
-const account = ref(props.accounts[0]._id);
-const toAccount = ref(props.accounts[1]?._id ?? '');
+// Starts on the account picked in the accounts card, and follows it when
+// another one is picked there; the first account otherwise
+const picked = useSelectedAccount();
+const pickedAccount = () => props.accounts.find((a) => a._id === picked.value);
+const otherThan = (id: string) => props.accounts.find((a) => a._id !== id)?._id ?? '';
+const account = ref((pickedAccount() ?? props.accounts[0])._id);
+const toAccount = ref(otherThan(account.value));
+watch(picked, () => {
+  const a = pickedAccount();
+  if (a) account.value = a._id;
+});
+// A transfer needs two different accounts
+watch(account, (id) => {
+  if (toAccount.value === id) toAccount.value = otherThan(id);
+});
 const category = ref<string | null>(null);
 // The user's day: in UTC, an evening entry would land on tomorrow
 const date = ref(todayInput());
@@ -60,6 +75,7 @@ async function submit() {
   // opens after the save, the same one as after an import
   try {
     await save();
+    notifySuccess(mode.value === 'transfer' ? 'Transfert ajouté.' : 'Transaction ajoutée.');
     description.value = '';
     amount.value = '';
     emit('created');

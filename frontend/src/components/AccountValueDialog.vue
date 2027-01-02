@@ -6,6 +6,7 @@
 import type { Account } from '@/types';
 import { computed, ref } from 'vue';
 import { api, formatCents, toCents, todayInput } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { useAmountsHidden } from '@/composables/useAmountsHidden';
 import { useFinanceData } from '@/composables/useFinanceData';
 import { Button } from '@/components/ui/button';
@@ -66,6 +67,7 @@ async function submit() {
   try {
     await api.updateAccountValue(props.account._id, { date: date.value, valueCents: valueCents.value });
     open.value = false;
+    notifySuccess('Valeur du compte mise à jour.');
     emit('changed');
   } catch (err) {
     error.value = (err as Error).message;

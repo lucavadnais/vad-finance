@@ -13,31 +13,18 @@ const open = defineModel<boolean>('open', { required: true });
 defineProps<{ accounts: Account[]; categories: Category[] }>();
 const emit = defineEmits<{ imported: []; created: []; error: [message: string] }>();
 
-const { loading, result, dialogOpen, message, error, onInputChange, reset, onDone } = useCsvImport(() =>
-  emit('imported'),
-);
+// Once imported, the sheet closes. Not after a manual entry: another may follow
+const { loading, result, dialogOpen, onInputChange, reset, onDone } = useCsvImport(() => {
+  open.value = false;
+  emit('imported');
+});
 
 const input = ref<HTMLInputElement | null>(null);
 const manual = ref(false);
-const added = ref('');
-
-function showManual(on: boolean) {
-  manual.value = on;
-  added.value = '';
-}
 
 watch(open, (o) => {
-  if (!o) return;
-  manual.value = false;
-  message.value = '';
-  error.value = '';
-  added.value = '';
+  if (o) manual.value = false;
 });
-
-function onCreated() {
-  added.value = 'Transaction ajoutée.';
-  emit('created');
-}
 
 const row =
   'flex w-full items-center gap-3 rounded-xl border bg-card px-4 py-3 text-left outline-none active:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50';
@@ -66,17 +53,16 @@ const tile = 'flex size-9 shrink-0 items-center justify-center rounded-lg bg-pri
           Créez d'abord un compte dans l'onglet Accueil.
         </p>
         <template v-else-if="manual">
-          <Button variant="ghost" size="sm" class="-ml-2 self-start" @click="showManual(false)">
+          <Button variant="ghost" size="sm" class="-ml-2 self-start" @click="manual = false">
             <ChevronLeft />
             Retour
           </Button>
           <TransactionForm
             :accounts="accounts"
             :categories="categories"
-            @created="onCreated"
+            @created="emit('created')"
             @error="emit('error', $event)"
           />
-          <p v-if="added" class="text-sm text-emerald-600">{{ added }}</p>
         </template>
         <template v-else>
           <button type="button" :class="row" :disabled="loading" @click="input?.click()">
@@ -89,15 +75,13 @@ const tile = 'flex size-9 shrink-0 items-center justify-center rounded-lg bg-pri
           </button>
           <input ref="input" type="file" accept=".csv,text/csv" hidden @change="onInputChange" />
 
-          <p v-if="message" class="text-sm text-emerald-600">{{ message }}</p>
-          <p v-if="error" class="text-sm text-destructive">{{ error }}</p>
           <!-- Nothing to import: said here, there is no preview -->
           <template v-if="result && result.transactions.length === 0">
             <p class="text-sm text-destructive">Aucune transaction trouvée dans ce fichier.</p>
             <ParseErrors :errors="result.errors" />
           </template>
 
-          <button type="button" :class="row" @click="showManual(true)">
+          <button type="button" :class="row" @click="manual = true">
             <span :class="tile"><PencilLine class="size-4" /></span>
             <span class="font-medium">Saisir une transaction</span>
             <ChevronRight class="ml-auto size-4 text-muted-foreground" />

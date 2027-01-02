@@ -5,6 +5,7 @@ import type { Account, Category, Transaction } from '@/types';
 import { computed, ref, watch } from 'vue';
 import { Link2, Unlink } from '@lucide/vue';
 import { api, signedCents, toDateInput } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -64,11 +65,13 @@ function onOpenChange(value: boolean) {
   if (!saving.value) open.value = value;
 }
 
-async function run(action: () => Promise<unknown>) {
+// `done`: said in a toast once it went through
+async function run(action: () => Promise<unknown>, done: string) {
   saving.value = true;
   error.value = '';
   try {
     await action();
+    notifySuccess(done);
     open.value = false;
     emit('changed');
   } catch (err) {
@@ -89,22 +92,24 @@ function save() {
   const t = props.transaction;
   if (!t || !valid.value) return;
   const amountCents = signedCents(form.value.amount, categoryKind.value);
-  run(() =>
-    api.updateTransaction(t._id, {
-      account: form.value.account,
-      // A transfer has no category
-      category: isTransfer.value ? null : form.value.category,
-      transferAccount: isTransfer.value ? (form.value.transferAccount ?? null) : null,
-      date: form.value.date,
-      description: form.value.description,
-      amountCents,
-    }),
+  run(
+    () =>
+      api.updateTransaction(t._id, {
+        account: form.value.account,
+        // A transfer has no category
+        category: isTransfer.value ? null : form.value.category,
+        transferAccount: isTransfer.value ? (form.value.transferAccount ?? null) : null,
+        date: form.value.date,
+        description: form.value.description,
+        amountCents,
+      }),
+    'Transaction modifiée.',
   );
 }
 
 function unlink() {
   const t = props.transaction;
-  if (t) run(() => api.unlinkTransfer(t._id));
+  if (t) run(() => api.unlinkTransfer(t._id), 'Transfert délié.');
 }
 </script>
 

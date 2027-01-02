@@ -4,6 +4,7 @@
 import type { CategoryGroup } from '@/types';
 import { computed, ref, watch } from 'vue';
 import { api } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -50,6 +51,7 @@ async function submit() {
       ? await api.updateCategoryGroup(props.group._id, body)
       : await api.createCategoryGroup(body);
     open.value = false;
+    notifySuccess(props.group ? 'Groupe modifié.' : 'Groupe ajouté.');
     emit('saved', saved);
   } catch (err) {
     error.value = (err as Error).message;

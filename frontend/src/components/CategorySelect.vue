@@ -9,7 +9,7 @@ export const TRANSFER = 'transfer';
 import type { HTMLAttributes } from 'vue';
 import type { Category, CategoryKind } from '@/types';
 import { computed, ref } from 'vue';
-import { Plus, Settings2 } from '@lucide/vue';
+import { ArrowRightLeft, Plus, Settings2 } from '@lucide/vue';
 import {
   Select,
   SelectContent,
@@ -80,6 +80,13 @@ const groups = computed(() =>
     </SelectTrigger>
     <SelectContent>
       <SelectItem :value="NONE">Sans catégorie</SelectItem>
+      <template v-if="allowTransfer">
+        <SelectSeparator />
+        <SelectItem :value="TRANSFER">
+          <ArrowRightLeft />
+          Transfert
+        </SelectItem>
+      </template>
       <template v-for="g in groups" :key="g.kind">
         <SelectSeparator />
         <SelectGroup>
@@ -90,10 +97,6 @@ const groups = computed(() =>
             <span v-if="c.archived" class="text-muted-foreground">(archivée)</span>
           </SelectItem>
         </SelectGroup>
-      </template>
-      <template v-if="allowTransfer">
-        <SelectSeparator />
-        <SelectItem :value="TRANSFER">Transfert</SelectItem>
       </template>
       <SelectSeparator />
       <SelectItem :value="NEW">

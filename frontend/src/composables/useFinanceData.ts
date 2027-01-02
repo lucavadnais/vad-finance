@@ -13,6 +13,7 @@ import type {
 import { computed, ref } from 'vue';
 import { api } from '@/api';
 import { categoryColors as colorsOf } from '@/lib/colors';
+import { notifyError } from '@/lib/toast';
 
 const accounts = ref<Account[]>([]);
 const categories = ref<Category[]>([]);
@@ -27,6 +28,7 @@ const transferCandidates = ref<TransferCandidate[]>([]);
 const duplicatePairs = ref<DuplicatePair[]>([]);
 // onboardingDone stays unknown until loaded (App.vue waits for it)
 const settings = ref<Settings>({ budgetBufferCents: 0, chartAxes: true });
+// The data could not be loaded: stays on the page until it is
 const error = ref('');
 // Displayed color of each category, by id (group shade or own color)
 const categoryColors = computed(() => colorsOf(categories.value, categoryGroups.value));
@@ -68,8 +70,9 @@ function putGoal(goal: SavingsGoal) {
   else savingsGoals.value = savingsGoals.value.map((g, j) => (j === i ? goal : g));
 }
 
+// An action that failed, said in a toast
 function setError(message: string) {
-  error.value = message;
+  notifyError(message);
 }
 
 export function useFinanceData() {

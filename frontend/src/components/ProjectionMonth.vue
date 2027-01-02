@@ -10,6 +10,7 @@ import { addMonths, currentMonth, monthLabel } from '@/lib/projections';
 import { defineAsyncComponent, ref } from 'vue';
 import { CalendarDays, LayoutGrid, Maximize2 } from '@lucide/vue';
 import { api } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -65,6 +66,7 @@ function openDialog(p: Projection | null, date?: string) {
 async function remove(p: Projection) {
   try {
     await api.deleteProjection(p._id);
+    notifySuccess('Prévision supprimée.');
     emit('changed');
   } catch (err) {
     emit('error', (err as Error).message);

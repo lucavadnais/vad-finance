@@ -8,6 +8,7 @@
 import type { SavingsGoal, Transaction } from '@/types';
 import { computed, ref, watch } from 'vue';
 import { api, formatCents, formatDate } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { debtPayments } from '@/lib/debts';
 import { useFinanceData } from '@/composables/useFinanceData';
 import { matchesTransaction } from '@/lib/text';
@@ -71,11 +72,12 @@ function onOpenChange(value: boolean) {
 
 // The goal the API returns goes straight into the shared list: the history
 // and the tiles follow at once
-async function run(action: () => Promise<SavingsGoal>, close: boolean) {
+async function run(action: () => Promise<SavingsGoal>, close: boolean, done: string) {
   saving.value = true;
   error.value = '';
   try {
     putGoal(await action());
+    notifySuccess(done);
     if (close) open.value = false;
   } catch (err) {
     error.value = (err as Error).message;
@@ -86,10 +88,11 @@ async function run(action: () => Promise<SavingsGoal>, close: boolean) {
 
 function submit() {
   const id = picked.value;
-  if (id) return run(() => api.addPrepayment(props.goal!._id, id), true);
+  if (id) return run(() => api.addPrepayment(props.goal!._id, id), true, 'Paiement ajouté à la dette.');
 }
 
-const remove = (id: string) => run(() => api.removePrepayment(props.goal!._id, id), false);
+const remove = (id: string) =>
+  run(() => api.removePrepayment(props.goal!._id, id), false, 'Paiement retiré de la dette.');
 </script>
 
 <template>

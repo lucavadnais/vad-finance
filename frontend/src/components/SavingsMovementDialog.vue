@@ -7,6 +7,7 @@
 import type { SavingsGoal } from '@/types';
 import { computed, ref, watch } from 'vue';
 import { api, formatCents, toCents, todayInput } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { useFinanceData } from '@/composables/useFinanceData';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -58,11 +59,12 @@ function onOpenChange(value: boolean) {
 
 // The goal the API returns goes straight into the shared list: the history
 // and the tiles follow at once
-async function run(action: () => Promise<SavingsGoal>, close: boolean) {
+async function run(action: () => Promise<SavingsGoal>, close: boolean, done: string) {
   saving.value = true;
   error.value = '';
   try {
     putGoal(await action());
+    notifySuccess(done);
     if (close) open.value = false;
   } catch (err) {
     error.value = (err as Error).message;
@@ -74,10 +76,14 @@ async function run(action: () => Promise<SavingsGoal>, close: boolean) {
 function submit() {
   if (!valid.value) return;
   const body = { amountCents: cents.value, date: date.value!, note: note.value };
-  return run(() => api.addSavingsMovement(props.goal!._id, body), true);
+  return run(
+    () => api.addSavingsMovement(props.goal!._id, body),
+    true,
+    cents.value > 0 ? 'Montant mis de côté.' : 'Montant retiré.',
+  );
 }
 
-const remove = (id: string) => run(() => api.deleteSavingsMovement(props.goal!._id, id), false);
+const remove = (id: string) => run(() => api.deleteSavingsMovement(props.goal!._id, id), false, 'Mouvement supprimé.');
 </script>
 
 <template>

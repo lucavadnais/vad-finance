@@ -7,6 +7,7 @@ import type { Account, AccountType } from '@/types';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { ImagePlus, Info, Plus, Trash2 } from '@lucide/vue';
 import { accountLogoUrl, api, centsInput, formatCents, LOGO_TYPES, toCents } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { ACCOUNT_TYPES } from '@/lib/labels';
 import { useAmountsHidden } from '@/composables/useAmountsHidden';
 import { Button } from '@/components/ui/button';
@@ -156,6 +157,7 @@ async function submit() {
     notify();
     try {
       if (await saveLogo(account._id)) notify();
+      notifySuccess(editing.value ? 'Compte modifié.' : 'Compte ajouté.');
     } catch (err) {
       emit('error', `Compte enregistré, mais l'image n'a pas pu être mise à jour : ${(err as Error).message}`);
     }

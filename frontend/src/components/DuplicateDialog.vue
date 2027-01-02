@@ -7,6 +7,7 @@ import type { DuplicatePair, TransferSide } from '@/types';
 import { ref, watch } from 'vue';
 import { Trash2 } from '@lucide/vue';
 import { api, formatCents, formatDate } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,10 +33,12 @@ watch(pairs, (list) => {
 
 const busy = ref(false);
 
-async function run(action: () => Promise<unknown>) {
+// `done`: said in a toast once it went through
+async function run(action: () => Promise<unknown>, done: string) {
   busy.value = true;
   try {
     await action();
+    notifySuccess(done);
     emit('changed');
   } catch (err) {
     emit('error', (err as Error).message);
@@ -55,9 +58,13 @@ function askDelete(t: TransferSide) {
 }
 function remove(withPeer: boolean) {
   const t = toDelete.value;
-  if (t) run(() => api.deleteTransaction(t._id, withPeer));
+  if (t)
+    run(
+      () => api.deleteTransaction(t._id, withPeer),
+      withPeer ? 'Transfert supprimé des deux comptes.' : 'Transaction supprimée.',
+    );
 }
-const ignore = (p: DuplicatePair) => run(() => api.ignoreDuplicate([p.a._id, p.b._id]));
+const ignore = (p: DuplicatePair) => run(() => api.ignoreDuplicate([p.a._id, p.b._id]), 'Transactions conservées.');
 </script>
 
 <template>

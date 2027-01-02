@@ -7,6 +7,7 @@ import type { Projection } from '@/types';
 import { computed, ref, watch } from 'vue';
 import { Plus } from '@lucide/vue';
 import { api, toCents } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { useFinanceData } from '@/composables/useFinanceData';
 import { Button } from '@/components/ui/button';
 import BudgetBufferField from '../BudgetBufferField.vue';
@@ -29,6 +30,7 @@ async function remove(p: Projection) {
   error.value = '';
   try {
     await api.deleteProjection(p._id);
+    notifySuccess('Prévision supprimée.');
     await refresh();
   } catch (err) {
     error.value = (err as Error).message;

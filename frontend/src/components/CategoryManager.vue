@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // "Catégories et groupes" section of the settings: one kind at a time (Dépenses /
-// Revenus), a tile adding a group, then a tile per group, its color as a dot,
-// "Sans groupe" last. A tile's "…" edits or deletes the group (in a sheet on a
-// phone, ActionSheet); tapping the tile opens the group: its categories, and
-// the button adding one into it. "Regrouper" off: every category in one list,
-// its group beside it.
+// Revenus), the buttons adding a category and a group, always there, then a tile
+// per group, its color as a dot, "Sans groupe" last. A tile's "…" edits or
+// deletes the group (in a sheet on a phone, ActionSheet); tapping the tile opens
+// the group: its categories, a new one then going into it. "Regrouper" off:
+// every category in one list, its group beside it.
 // Also the setup wizard's categories step (`wizard`): the same, without the
 // header (the wizard has its own) or archiving.
 import type { Category, CategoryGroup, CategoryKind } from '@/types';
@@ -24,6 +24,7 @@ import {
   WandSparkles,
 } from '@lucide/vue';
 import { api } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { normalizeText } from '@/lib/text';
 import { useFinanceData } from '@/composables/useFinanceData';
 import { Badge } from '@/components/ui/badge';
@@ -132,20 +133,17 @@ watch(opened, (section) => {
   if (!section) openKey.value = null;
 });
 const listed = computed(() => opened.value?.items ?? flat.value);
-// Said in their place when there are none; not searching, it then offers
-// the first one itself, in place of the "Catégorie" button
-const addInEmpty = computed(() => listed.value.length === 0 && !query.value);
-// The "Catégorie" button: not while searching either
-const showAdd = computed(() => !query.value && !addInEmpty.value);
+// Said in their place when there are none
 const emptyListed = computed(() =>
   query.value
     ? { icon: SearchX, title: 'Aucune catégorie trouvée', description: 'Essayez avec un autre nom.' }
     : {
         icon: Tags,
         title: opened.value ? 'Aucune catégorie dans ce groupe' : 'Aucune catégorie',
-        actionLabel: 'Ajouter une catégorie',
+        description: 'Ajoutez-en une avec « Nouvelle catégorie ».',
       },
 );
+// Into the group opened, if any
 const addCategory = () => openCategory(null, opened.value?.group?._id ?? null);
 
 // Category dialog: a new category (in `defaultGroup`), or `category` edited
@@ -215,9 +213,11 @@ function sectionActions(section: Section) {
   };
 }
 
-async function run(action: () => Promise<unknown>) {
+// `done`: said in a toast once it went through
+async function run(action: () => Promise<unknown>, done: string) {
   try {
     await action();
+    notifySuccess(done);
     emit('changed');
   } catch (err) {
     emit('error', (err as Error).message);
@@ -226,16 +226,19 @@ async function run(action: () => Promise<unknown>) {
 
 const removeCategory = () => {
   const category = deletingCategory.value;
-  if (category) run(() => api.deleteCategory(category._id));
+  if (category) run(() => api.deleteCategory(category._id), 'Catégorie supprimée.');
 };
 
 // Archived: kept on its transactions, no longer offered when picking a category
 const setArchived = (category: Category, archived: boolean) =>
-  run(() => api.updateCategory(category._id, { archived }));
+  run(
+    () => api.updateCategory(category._id, { archived }),
+    archived ? 'Catégorie archivée.' : 'Catégorie désarchivée.',
+  );
 
 const removeGroup = () => {
   const group = deleting.value;
-  if (group) run(() => api.deleteCategoryGroup(group._id));
+  if (group) run(() => api.deleteCategoryGroup(group._id), 'Groupe supprimé.');
 };
 </script>
 
@@ -263,32 +266,38 @@ const removeGroup = () => {
       </div>
     </div>
 
-    <!-- The search: by a group's name or a category's -->
-    <SearchInput v-model="search" placeholder="Groupe ou catégorie…" label="Rechercher un groupe ou une catégorie" />
+    <!-- The search: by a group's name or a category's. Beside it (under it on a
+         phone), adding either, whatever is shown below -->
+    <div class="flex shrink-0 flex-wrap gap-2">
+      <SearchInput
+        v-model="search"
+        placeholder="Groupe ou catégorie…"
+        label="Rechercher un groupe ou une catégorie"
+        class="flex-1 max-sm:basis-full"
+      />
+      <Button variant="outline" class="max-sm:flex-1" @click="openGroup(null)">
+        <FolderPlus />
+        Nouveau groupe
+      </Button>
+      <Button
+        class="max-sm:flex-1"
+        :aria-label="opened?.group ? `Nouvelle catégorie dans ${opened.title}` : undefined"
+        @click="addCategory"
+      >
+        <Plus />
+        Nouvelle catégorie
+      </Button>
+    </div>
 
     <!-- The groups, a tile each; only they scroll -->
     <div v-if="grouped && !opened" class="-m-1 flex min-h-0 flex-1 flex-col overflow-y-auto p-1">
-      <!-- No group yet: the empty list offers the first one, in place of the
-           "Nouveau groupe" tile -->
       <EmptyState
         v-if="!query && found.length === 0"
         :icon="FolderPlus"
         title="Aucun groupe"
         description="Les groupes rassemblent vos catégories, pour mieux les analyser."
-        action-label="Ajouter un groupe"
-        @action="openGroup(null)"
       />
       <div v-else-if="found.length > 0" class="grid gap-3 sm:grid-cols-3">
-        <!-- Adding a group, a tile of its own; not while searching -->
-        <button
-          v-if="!query"
-          type="button"
-          class="flex h-32 min-w-0 flex-col items-center justify-center gap-2 rounded-3xl max-sm:h-14 max-sm:flex-row border-2 border-dashed border-primary/40 bg-primary/5 p-4 font-medium text-primary transition outline-none hover:bg-primary/10 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.98]"
-          @click="openGroup(null)"
-        >
-          <FolderPlus class="size-6" />
-          Nouveau groupe
-        </button>
         <!-- The tile opens the group; its "…" (top right) edits or deletes it -->
         <div
           v-for="section in found"
@@ -371,37 +380,24 @@ const removeGroup = () => {
     </div>
 
     <!-- A group opened: its categories, under its name and actions. Not
-         grouped: every category, under the button adding one -->
+         grouped: every category -->
     <div v-else class="flex min-h-0 flex-1 flex-col gap-2">
-      <div v-if="opened || showAdd" class="flex items-center gap-1">
-        <template v-if="opened">
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label="Retour aux groupes"
-            title="Retour aux groupes"
-            @click="openKey = null"
-          >
-            <ChevronLeft />
-          </Button>
-          <CategoryDot v-if="opened.group" :color="opened.group.color" class="mx-1.5 size-3" />
-          <h3 class="min-w-0 truncate font-semibold">{{ opened.title }}</h3>
-          <span class="shrink-0 text-muted-foreground">· {{ countIn(opened) }}</span>
-        </template>
-        <!-- Adding a category (into the group); the group's own actions are on its tile -->
+      <div v-if="opened" class="flex items-center gap-1">
         <Button
-          v-if="showAdd"
-          size="sm"
-          class="ml-auto shrink-0"
-          :aria-label="opened ? `Ajouter une catégorie à ${opened.title}` : 'Ajouter une catégorie'"
-          @click="addCategory"
+          size="icon-sm"
+          variant="ghost"
+          aria-label="Retour aux groupes"
+          title="Retour aux groupes"
+          @click="openKey = null"
         >
-          <Plus />
-          Catégorie
+          <ChevronLeft />
         </Button>
+        <CategoryDot v-if="opened.group" :color="opened.group.color" class="mx-1.5 size-3" />
+        <h3 class="min-w-0 truncate font-semibold">{{ opened.title }}</h3>
+        <span class="shrink-0 text-muted-foreground">· {{ countIn(opened) }}</span>
       </div>
 
-      <EmptyState v-if="listed.length === 0" v-bind="emptyListed" @action="addCategory" />
+      <EmptyState v-if="listed.length === 0" v-bind="emptyListed" />
       <!-- Only the list scrolls -->
       <div
         v-else

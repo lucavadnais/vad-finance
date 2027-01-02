@@ -11,6 +11,7 @@ import type { Account, Category, CategoryGroup, EmergencyFundInput, SavingsGoal,
 import { computed, ref, watch } from 'vue';
 import { ChevronRight, ExternalLink } from '@lucide/vue';
 import { api, centsInput, formatCents, noMinus, toCents } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import {
   DEFAULT_FUND_MONTHS,
   ESSENTIAL_MONTHS,
@@ -305,6 +306,7 @@ async function submit() {
   try {
     await api.updateSavingsGoal(props.fund._id, body.value);
     open.value = false;
+    notifySuccess("Fonds d'urgence enregistré.");
     emit('saved');
   } catch (err) {
     error.value = (err as Error).message;

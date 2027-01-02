@@ -7,6 +7,7 @@ import type { TransferCandidate } from '@/types';
 import { ref, watch } from 'vue';
 import { ArrowRight } from '@lucide/vue';
 import { api, formatCents, formatDate } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -31,10 +32,12 @@ watch(candidates, (list) => {
 
 const busy = ref(false);
 
-async function run(action: () => Promise<unknown>) {
+// `done`: said in a toast once it went through
+async function run(action: () => Promise<unknown>, done: string) {
   busy.value = true;
   try {
     await action();
+    notifySuccess(done);
     emit('changed');
   } catch (err) {
     emit('error', (err as Error).message);
@@ -44,12 +47,12 @@ async function run(action: () => Promise<unknown>) {
 }
 
 const ids = (c: TransferCandidate): [string, string] => [c.out._id, c.in._id];
-const link = (c: TransferCandidate) => run(() => api.linkTransfer(ids(c)));
-const ignore = (c: TransferCandidate) => run(() => api.ignoreTransfer(ids(c)));
+const link = (c: TransferCandidate) => run(() => api.linkTransfer(ids(c)), 'Transfert lié.');
+const ignore = (c: TransferCandidate) => run(() => api.ignoreTransfer(ids(c)), 'Paire ignorée.');
 const linkAll = () =>
   run(async () => {
     for (const c of candidates.value) await api.linkTransfer(ids(c));
-  });
+  }, 'Transferts liés.');
 </script>
 
 <template>

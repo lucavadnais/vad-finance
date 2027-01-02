@@ -6,6 +6,7 @@ import type { Account } from '@/types';
 import { computed, ref, watch } from 'vue';
 import { ArrowRightLeft, Trash2 } from '@lucide/vue';
 import { api, formatCents } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -71,6 +72,7 @@ async function confirm() {
       moving.value && target.value ? { to: target.value._id, initialBalance: moveInitialBalance.value } : undefined,
     );
     open.value = false;
+    notifySuccess('Compte supprimé.');
     emit('deleted');
   } catch (err) {
     error.value = (err as Error).message;

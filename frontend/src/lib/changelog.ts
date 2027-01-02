@@ -12,6 +12,31 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2027-01-02',
+    changes: [
+      {
+        kind: 'improved',
+        text: "Présélection du compte choisi dans la liste des comptes lors de la saisie d'une transaction.",
+      },
+      {
+        kind: 'improved',
+        text: "Déplacement du choix « Transfert », accompagné d'une icône, au début de la liste des catégories.",
+      },
+      {
+        kind: 'improved',
+        text: 'Affichage de notifications confirmant les ajouts, modifications, suppressions et importations, ou signalant une erreur.',
+      },
+      {
+        kind: 'improved',
+        text: "Fermeture automatique de la fenêtre d'ajout de transactions après une importation sur téléphone.",
+      },
+      {
+        kind: 'improved',
+        text: "Accès permanent à l'ajout d'une catégorie ou d'un groupe dans les paramètres, avec ou sans regroupement.",
+      },
+    ],
+  },
+  {
     date: '2026-12-30',
     changes: [{ kind: 'fixed', text: "Correction d'un problème lié à l'importation des relevés Desjardins." }],
   },

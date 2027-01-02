@@ -2,6 +2,7 @@
 // "Budget" section of the settings: the monthly buffer for unplanned spending
 import { computed, ref, watch } from 'vue';
 import { api, toCents } from '@/api';
+import { notifySuccess } from '@/lib/toast';
 import { useFinanceData } from '@/composables/useFinanceData';
 import { Button } from '@/components/ui/button';
 import BudgetBufferField from './BudgetBufferField.vue';
@@ -30,6 +31,7 @@ async function save() {
   saving.value = true;
   try {
     await api.updateSettings({ budgetBufferCents: cents.value });
+    notifySuccess('Marge du budget enregistrée.');
     await refresh();
   } catch (err) {
     emit('error', (err as Error).message);
